@@ -18,7 +18,7 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
         public var spacing: Float = 0.25
         public var passRadius: Float = 1.0
         public var sigmaPass: Float = 0.45
-        public var sigmaStraight: Float = 0.3
+        public var sigmaStraight: Float = 0.45
         public var charWeight: Float = 1.0
         public var wordWeight: Float = 1.0
         /// -ln P for dictionary words too rare to have a frequency.

@@ -228,8 +228,11 @@ var errors: [String: Int] = [:]
 let start = Date()
 for c in cases {
     let res = decoder.decode(c.points, limit: 5).map(\.word)
-    if res.first == c.word { top1 += 1 } else { errors["\(c.word) → \(res.first ?? "∅")", default: 0] += 1 }
-    if res.prefix(3).contains(c.word) { top3 += 1 }
+    // е/ё are not distinguished (datasets such as Yandex Cup write е everywhere).
+    let yo: (String) -> String = { $0.lowercased().replacingOccurrences(of: "ё", with: "е") }
+    let target = yo(c.word), got = res.map(yo)
+    if got.first == target { top1 += 1 } else { errors["\(c.word) → \(res.first ?? "∅")", default: 0] += 1 }
+    if got.prefix(3).contains(target) { top3 += 1 }
     if !lexicon.contains(c.word) { missing += 1 }
     if args.contains("--verbose") { print(c.word, "→", res.prefix(3).joined(separator: ", ")) }
 }
