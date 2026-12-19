@@ -1,0 +1,143 @@
+import Foundation
+
+public struct SwipeCandidate: Sendable, Equatable {
+    public let word: String
+    /// Log-probability-like score; higher is better.
+    public let score: Float
+    /// Mean trajectory-to-template distance in key widths (diagnostics).
+    public let distance: Float
+    public let logFreq: Float
+    /// false for a spelling assembled by the character model, not found in the dictionary.
+    public let isKnown: Bool
+
+    public init(word: String, score: Float, distance: Float, logFreq: Float, isKnown: Bool = true) {
+        self.word = word
+        self.score = score
+        self.distance = distance
+        self.logFreq = logFreq
+        self.isKnown = isKnown
+    }
+}
+
+/// Turns a trajectory (in layout units) into ranked words. The geometric
+/// decoder below is the baseline; a neural one (e.g. FUTO's CTC model) can
+/// replace it behind the same protocol.
+public protocol SwipeDecoder: Sendable {
+    func decode(_ points: [Pt], limit: Int) -> [SwipeCandidate]
+}
+
+/// Template matching in the spirit of SHARK2: each dictionary word's ideal
+/// path through key centres is compared with the user's trajectory.
+///
+/// 1. Candidates come only from words whose first/last key is near the
+///    trajectory's start/end.
+/// 2. A cheap proportional match (point i vs point i) shortlists them.
+/// 3. DTW, which tolerates corner-cutting and overshoot, ranks the shortlist.
+/// Final score = -d²/(2σ²) + α·log P(word).
+public final class GeometricDecoder: SwipeDecoder, @unchecked Sendable {
+    public struct Params: Sendable {
+        public var samples = 48
+        public var endRadius: Float = 1.3
+        public var maxEndKeys = 4
+        public var shortlist = 150
+        public var sigma: Float = 0.25
+        public var freqWeight: Float = 0.2
+        public var bandFraction: Float = 0.25
+        public init() {}
+    }
+
+    public let lexicon: Lexicon
+    public var params: Params
+    private let centers: [Pt]
+
+    public init(lexicon: Lexicon, params: Params = Params()) {
+        self.lexicon = lexicon
+        self.params = params
+        self.centers = lexicon.layout.keys.map(\.center)
+    }
+
+    public func decode(_ points: [Pt], limit: Int = 8) -> [SwipeCandidate] {
+        guard points.count >= 2 else { return [] }
+        let n = params.samples
+        let input = Polyline.resample(points, count: n)
+        let inputLen = Polyline.length(points)
+        let twoSigma2 = 2 * params.sigma * params.sigma
+
+        let starts = nearKeys(points.first!)
+        let ends = nearKeys(points.last!)
+
+        // Stage 1: proportional match.
+        var short: [(idx: Int32, score: Float)] = []
+        var tmpl = [Pt](repeating: Pt(0, 0), count: n)
+        for s in starts {
+            for e in ends {
+                for idx in lexicon.candidates(firstKey: s, lastKey: e) {
+                    let entry = lexicon.entries[Int(idx)]
+                    let verts = entry.keys.map { centers[Int($0)] }
+                    let tLen = Polyline.length(verts)
+                    if tLen > inputLen * 1.8 + 1.5 || tLen < inputLen * 0.45 - 1.5 { continue }
+                    tmpl = Polyline.resample(verts, count: n)
+                    var d: Float = 0
+                    for i in 0..<n { d += input[i].dist(tmpl[i]) }
+                    d /= Float(n)
+                    short.append((idx, -d * d / twoSigma2 + params.freqWeight * entry.logFreq))
+                }
+            }
+        }
+        if short.count > params.shortlist {
+            short.sort { $0.score > $1.score }
+            short.removeLast(short.count - params.shortlist)
+        }
+
+        // Stage 2: DTW rerank.
+        var out: [SwipeCandidate] = []
+        out.reserveCapacity(short.count)
+        for (idx, _) in short {
+            let entry = lexicon.entries[Int(idx)]
+            tmpl = Polyline.resample(entry.keys.map { centers[Int($0)] }, count: n)
+            let d = dtw(input, tmpl)
+            out.append(SwipeCandidate(word: entry.word,
+                                      score: -d * d / twoSigma2 + params.freqWeight * entry.logFreq,
+                                      distance: d, logFreq: entry.logFreq))
+        }
+        out.sort { $0.score > $1.score }
+        return Array(out.prefix(limit))
+    }
+
+    /// Letter keys within `endRadius` of p, nearest first; always at least one.
+    private func nearKeys(_ p: Pt) -> [Int] {
+        let r2 = params.endRadius * params.endRadius
+        let near = lexicon.layout.letterKeys
+            .map { ($0.id, $0.center.dist2(p)) }
+            .sorted { $0.1 < $1.1 }
+        let within = near.filter { $0.1 <= r2 }.prefix(params.maxEndKeys).map(\.0)
+        return within.isEmpty ? [near[0].0] : Array(within)
+    }
+
+    /// Banded DTW, mean distance along the warping path.
+    private func dtw(_ a: [Pt], _ b: [Pt]) -> Float {
+        let n = a.count
+        let band = max(2, Int(Float(n) * params.bandFraction))
+        let inf = Float.greatestFiniteMagnitude
+        var prev = [Float](repeating: inf, count: n)
+        var cur = [Float](repeating: inf, count: n)
+        var prevLen = [Int32](repeating: 0, count: n)
+        var curLen = [Int32](repeating: 0, count: n)
+        for i in 0..<n {
+            for j in 0..<n { cur[j] = inf }
+            let lo = max(0, i - band), hi = min(n - 1, i + band)
+            for j in lo...hi {
+                let c = a[i].dist(b[j])
+                if i == 0 && j == 0 { cur[j] = c; curLen[j] = 1; continue }
+                var best = inf, len: Int32 = 0
+                if i > 0, prev[j] < best { best = prev[j]; len = prevLen[j] }
+                if j > 0, cur[j - 1] < best { best = cur[j - 1]; len = curLen[j - 1] }
+                if i > 0, j > 0, prev[j - 1] <= best { best = prev[j - 1]; len = prevLen[j - 1] }
+                if best < inf { cur[j] = best + c; curLen[j] = len + 1 }
+            }
+            swap(&prev, &cur)
+            swap(&prevLen, &curLen)
+        }
+        return prev[n - 1] / Float(max(prevLen[n - 1], 1))
+    }
+}

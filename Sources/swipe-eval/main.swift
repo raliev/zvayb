@@ -1,0 +1,147 @@
+import Foundation
+import SwipeCore
+
+// Measures decoder accuracy.
+//   swipe-eval                      synthetic swipes (noisy splines through key centres)
+//   swipe-eval --words list.txt     synthetic swipes of the given words (e.g. rare forms)
+//   swipe-eval --log swipes.jsonl   real swipes recorded by SwipeDemoMac
+// Options: --lang ru|en  --decoder beam|geo  --nodict (beam: spell without dictionary)
+//          --n 2000  --noise 0.22  --seed 1  --sigma/--freq (geo)
+//          --set name=value (beam params: passRadius sigmaPass sigmaStraight charWeight
+//                            wordWeight unknownWordCost oovPenalty repeatCost)
+
+var args = Array(CommandLine.arguments.dropFirst())
+func opt(_ name: String) -> String? {
+    guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+    return args[i + 1]
+}
+
+struct Rng: RandomNumberGenerator {
+    var s: UInt64
+    mutating func next() -> UInt64 {
+        s &+= 0x9E3779B97F4A7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+    mutating func gauss() -> Float {
+        let u1 = max(Float.random(in: 0..<1, using: &self), 1e-7), u2 = Float.random(in: 0..<1, using: &self)
+        return (-2 * log(u1)).squareRoot() * cos(2 * .pi * u2)
+    }
+}
+
+/// Catmull-Rom spline through jittered key centres: rounded corners like a
+/// real finger, plus independent per-key aim error.
+func synthesize(_ keys: [Pt], noise: Float, rng: inout Rng) -> [Pt] {
+    let ctrl = keys.map { Pt($0.x + rng.gauss() * noise, $0.y + rng.gauss() * noise) }
+    guard ctrl.count >= 2 else { return ctrl }
+    let ext = [ctrl[0]] + ctrl + [ctrl[ctrl.count - 1]]
+    var out: [Pt] = []
+    for i in 1..<(ext.count - 2) {
+        let p0 = ext[i - 1], p1 = ext[i], p2 = ext[i + 1], p3 = ext[i + 2]
+        for s in 0..<12 {
+            let t = Float(s) / 12, t2 = t * t, t3 = t2 * t
+            func f(_ a: Float, _ b: Float, _ c: Float, _ d: Float) -> Float {
+                0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+            }
+            out.append(Pt(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y)))
+        }
+    }
+    out.append(ctrl[ctrl.count - 1])
+    return out
+}
+
+let t0 = Date()
+let language: Language = opt("--lang") == "en" ? .english : .russian
+let lexicon = try Lexicon.bundled(language)
+print("lexicon: \(lexicon.entries.count) words, loaded in \(String(format: "%.2f", Date().timeIntervalSince(t0)))s")
+
+let decoder: SwipeDecoder
+if opt("--decoder") == "geo" {
+    var params = GeometricDecoder.Params()
+    if let s = opt("--sigma").flatMap(Float.init) { params.sigma = s }
+    if let f = opt("--freq").flatMap(Float.init) { params.freqWeight = f }
+    decoder = GeometricDecoder(lexicon: lexicon, params: params)
+    print("decoder: geometric (template matching)")
+} else {
+    var params = BeamDecoder.Params()
+    if args.contains("--nodict") { params.useDictionary = false }
+    for (i, a) in args.enumerated() where a == "--set" && i + 1 < args.count {
+        let kv = args[i + 1].split(separator: "=")
+        guard kv.count == 2, let v = Float(kv[1]) else { continue }
+        switch kv[0] {
+        case "passRadius": params.passRadius = v
+        case "sigmaPass": params.sigmaPass = v
+        case "sigmaStraight": params.sigmaStraight = v
+        case "charWeight": params.charWeight = v
+        case "wordWeight": params.wordWeight = v
+        case "unknownWordCost": params.unknownWordCost = v
+        case "oovPenalty": params.oovPenalty = v
+        case "repeatCost": params.repeatCost = v
+        default: print("unknown param \(kv[0])")
+        }
+    }
+    decoder = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout, params: params)
+    print("decoder: beam\(params.useDictionary ? "" : " (no dictionary)")")
+}
+
+struct Case { let word: String; let points: [Pt] }
+var cases: [Case] = []
+
+if let path = opt("--log") {
+    let text = try String(contentsOfFile: path, encoding: .utf8)
+    let dec = JSONDecoder()
+    for line in text.split(separator: "\n") {
+        if let s = try? dec.decode(SwipeSample.self, from: Data(line.utf8)) { cases.append(Case(word: s.word, points: s.points)) }
+    }
+    print("replaying \(cases.count) recorded swipes")
+} else if let path = opt("--words") {
+    let noise = opt("--noise").flatMap(Float.init) ?? 0.22
+    var rng = Rng(s: UInt64(opt("--seed").flatMap(Int.init) ?? 1))
+    let layout = lexicon.layout
+    for w in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").map(String.init) {
+        var keys: [Int] = []
+        for c in w { if let k = layout.keyIndex(for: c), keys.last != k { keys.append(k) } }
+        guard keys.count >= 2 else { continue }
+        cases.append(Case(word: w, points: synthesize(keys.map { layout.keys[$0].center }, noise: noise, rng: &rng)))
+    }
+    print("synthetic: \(cases.count) swipes of words from \(path), aim noise σ=\(noise)")
+} else {
+    let n = opt("--n").flatMap(Int.init) ?? 2000
+    let noise = opt("--noise").flatMap(Float.init) ?? 0.22
+    var rng = Rng(s: UInt64(opt("--seed").flatMap(Int.init) ?? 1))
+    // Words drawn by corpus frequency (what you actually type), restricted to
+    // swipeable ones (≥2 distinct keys).
+    let pool = lexicon.entries.filter { $0.keys.count >= 2 }
+    let weights = pool.map { exp($0.logFreq) }
+    let total = weights.reduce(0, +)
+    var cdf: [Float] = []; var acc: Float = 0
+    for w in weights { acc += w / total; cdf.append(acc) }
+    let centers = lexicon.layout.keys.map(\.center)
+    for _ in 0..<n {
+        let r = Float.random(in: 0..<1, using: &rng)
+        var lo = 0, hi = cdf.count - 1
+        while lo < hi { let m = (lo + hi) / 2; if cdf[m] < r { lo = m + 1 } else { hi = m } }
+        let e = pool[lo]
+        cases.append(Case(word: e.word, points: synthesize(e.keys.map { centers[Int($0)] }, noise: noise, rng: &rng)))
+    }
+    print("synthetic: \(n) swipes, aim noise σ=\(noise) key widths")
+}
+
+var top1 = 0, top3 = 0, missing = 0
+var errors: [String: Int] = [:]
+let start = Date()
+for c in cases {
+    let res = decoder.decode(c.points, limit: 5).map(\.word)
+    if res.first == c.word { top1 += 1 } else { errors["\(c.word) → \(res.first ?? "∅")", default: 0] += 1 }
+    if res.prefix(3).contains(c.word) { top3 += 1 }
+    if !lexicon.contains(c.word) { missing += 1 }
+    if args.contains("--verbose") { print(c.word, "→", res.prefix(3).joined(separator: ", ")) }
+}
+let elapsed = Date().timeIntervalSince(start)
+let n = Double(max(cases.count, 1))
+print(String(format: "top-1 %.1f%%   top-3 %.1f%%   %.1f ms/swipe", Double(top1) / n * 100, Double(top3) / n * 100, elapsed / n * 1000))
+if missing > 0 { print("\(missing) target words are not in the 100k frequency list") }
+print("most common errors:")
+for (k, v) in errors.sorted(by: { $0.value > $1.value }).prefix(15) { print("  \(v)× \(k)") }

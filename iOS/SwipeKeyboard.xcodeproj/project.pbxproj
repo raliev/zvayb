@@ -1,0 +1,531 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15C5158CBA76116BA0BFEEF3 /* ClaudeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */; };
+		1935708903B0663DA258ADAA /* SwipeKeyboardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */; };
+		21017D12C9C5BD7522661524 /* ScreenshotProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 745293CC8920EE4209CF148F /* ScreenshotProvider.swift */; };
+		4E0AC06A8FD38222A28E05AE /* SwipeCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5F27C467747543E2200F5C6 /* SwipeCore */; };
+		56EF29D1F54EEFB7E2ABD349 /* VoiceBridge in Frameworks */ = {isa = PBXBuildFile; productRef = C4FE4609040C2BAFA15A995F /* VoiceBridge */; };
+		5C4EC69A2127BA5B37B81CFF /* SwipeKeyboardExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		67BEFF5A930E6BDDDBB3EA5A /* VoiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0005E3D61D7A0E75A69781A /* VoiceClient.swift */; };
+		945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */; };
+		9986FC305111B090AE0766A5 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */; };
+		B5850FEBB5F35CA54831D50A /* SwipeKeyboardUI in Frameworks */ = {isa = PBXBuildFile; productRef = 738287698D61794EC0205886 /* SwipeKeyboardUI */; };
+		BEAD431E68569B9033D6657F /* SwipeKeyboardUI in Frameworks */ = {isa = PBXBuildFile; productRef = C783D7927045FF1B8D680DC2 /* SwipeKeyboardUI */; };
+		D0DD5827A9F05CD8F41D20DE /* SwipeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 81CE291E90698DED9067B060 /* SwipeCore */; };
+		D8C45BD41E7E30801ED9EBA5 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */; };
+		D99A98AE4B0414FE1FD31631 /* VoiceBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 9FB74E2998D5B640128CCE79 /* VoiceBridge */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		45CCE5DB3C1CCF1F27E00C90 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3F91C58C02F6BEA0C0B475F8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6686030639B83EF7DCF47F30;
+			remoteInfo = SwipeKeyboardExt;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		1B2F4A88618CFE9406F05420 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5C4EC69A2127BA5B37B81CFF /* SwipeKeyboardExt.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeKeyboardApp.swift; sourceTree = "<group>"; };
+		501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeClient.swift; sourceTree = "<group>"; };
+		745293CC8920EE4209CF148F /* ScreenshotProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotProvider.swift; sourceTree = "<group>"; };
+		776087780A3B36EF6CA5EF3B /* SwipeKeyboard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwipeKeyboard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
+		7B9F6DEBD58B614A486CD0ED /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7FC0F278A3877DB72EE06642 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		8542F10CC64A6056C66B2B8D /* keyboard */ = {isa = PBXFileReference; lastKnownFileType = folder; name = keyboard; path = ..; sourceTree = SOURCE_ROOT; };
+		8EEA4335F3DC453F5F8E5038 /* Keyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Keyboard.entitlements; sourceTree = "<group>"; };
+		9521A4D80418FF6956940897 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		E0005E3D61D7A0E75A69781A /* VoiceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceClient.swift; sourceTree = "<group>"; };
+		FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SwipeKeyboardExt.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7EA1C1313419AEE49155923B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E0AC06A8FD38222A28E05AE /* SwipeCore in Frameworks */,
+				BEAD431E68569B9033D6657F /* SwipeKeyboardUI in Frameworks */,
+				56EF29D1F54EEFB7E2ABD349 /* VoiceBridge in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4B45612B58999749838D0A7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D0DD5827A9F05CD8F41D20DE /* SwipeCore in Frameworks */,
+				B5850FEBB5F35CA54831D50A /* SwipeKeyboardUI in Frameworks */,
+				D99A98AE4B0414FE1FD31631 /* VoiceBridge in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		15EC04AD0F22FD52574931B9 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				8542F10CC64A6056C66B2B8D /* keyboard */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		3B990E0E7043F8CA912F69C2 /* Keyboard */ = {
+			isa = PBXGroup;
+			children = (
+				7B9F6DEBD58B614A486CD0ED /* Info.plist */,
+				8EEA4335F3DC453F5F8E5038 /* Keyboard.entitlements */,
+				501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */,
+				E0005E3D61D7A0E75A69781A /* VoiceClient.swift */,
+			);
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		43DFB67EBE732AA46FA7444D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				7FC0F278A3877DB72EE06642 /* App.entitlements */,
+				13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */,
+				5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */,
+				9521A4D80418FF6956940897 /* Info.plist */,
+				745293CC8920EE4209CF148F /* ScreenshotProvider.swift */,
+				1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */,
+				79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6E4823EFE557758A387250A2 = {
+			isa = PBXGroup;
+			children = (
+				43DFB67EBE732AA46FA7444D /* App */,
+				3B990E0E7043F8CA912F69C2 /* Keyboard */,
+				15EC04AD0F22FD52574931B9 /* Packages */,
+				BF91DDCCBF7EDA116E5FBCD3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BF91DDCCBF7EDA116E5FBCD3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				776087780A3B36EF6CA5EF3B /* SwipeKeyboard.app */,
+				FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6686030639B83EF7DCF47F30 /* SwipeKeyboardExt */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B4F1FFC40B06BF739F37CC2A /* Build configuration list for PBXNativeTarget "SwipeKeyboardExt" */;
+			buildPhases = (
+				156475C89F261516EA734C08 /* Sources */,
+				7EA1C1313419AEE49155923B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SwipeKeyboardExt;
+			packageProductDependencies = (
+				B5F27C467747543E2200F5C6 /* SwipeCore */,
+				C783D7927045FF1B8D680DC2 /* SwipeKeyboardUI */,
+				C4FE4609040C2BAFA15A995F /* VoiceBridge */,
+			);
+			productName = SwipeKeyboardExt;
+			productReference = FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B1917F937612A6DFFC6916BE /* SwipeKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8C1A126E7E5626AFA14DFE8C /* Build configuration list for PBXNativeTarget "SwipeKeyboard" */;
+			buildPhases = (
+				29ED44DDEE2DD13877929FF4 /* Sources */,
+				F4B45612B58999749838D0A7 /* Frameworks */,
+				1B2F4A88618CFE9406F05420 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				891C862FE8C42259E4183EB2 /* PBXTargetDependency */,
+			);
+			name = SwipeKeyboard;
+			packageProductDependencies = (
+				81CE291E90698DED9067B060 /* SwipeCore */,
+				738287698D61794EC0205886 /* SwipeKeyboardUI */,
+				9FB74E2998D5B640128CCE79 /* VoiceBridge */,
+			);
+			productName = SwipeKeyboard;
+			productReference = 776087780A3B36EF6CA5EF3B /* SwipeKeyboard.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3F91C58C02F6BEA0C0B475F8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					6686030639B83EF7DCF47F30 = {
+						DevelopmentTeam = QT97GMDQKJ;
+						ProvisioningStyle = Automatic;
+					};
+					B1917F937612A6DFFC6916BE = {
+						DevelopmentTeam = QT97GMDQKJ;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4BF2D2D812F856B0A2827087 /* Build configuration list for PBXProject "SwipeKeyboard" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6E4823EFE557758A387250A2;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				59FAA6B2089766298DD5CB53 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BF91DDCCBF7EDA116E5FBCD3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B1917F937612A6DFFC6916BE /* SwipeKeyboard */,
+				6686030639B83EF7DCF47F30 /* SwipeKeyboardExt */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		156475C89F261516EA734C08 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D8C45BD41E7E30801ED9EBA5 /* KeyboardViewController.swift in Sources */,
+				67BEFF5A930E6BDDDBB3EA5A /* VoiceClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		29ED44DDEE2DD13877929FF4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9986FC305111B090AE0766A5 /* AppSettings.swift in Sources */,
+				15C5158CBA76116BA0BFEEF3 /* ClaudeClient.swift in Sources */,
+				21017D12C9C5BD7522661524 /* ScreenshotProvider.swift in Sources */,
+				1935708903B0663DA258ADAA /* SwipeKeyboardApp.swift in Sources */,
+				945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		891C862FE8C42259E4183EB2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6686030639B83EF7DCF47F30 /* SwipeKeyboardExt */;
+			targetProxy = 45CCE5DB3C1CCF1F27E00C90 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		45748EE5FC84E84C54EECE4D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/Keyboard.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard.keyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		749F8751FBF8744156E64758 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = QT97GMDQKJ;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A86D548B56046C1D7F5C7F16 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/Keyboard.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard.keyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AE4D6457BE0D3EEE8F736E83 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = QT97GMDQKJ;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		BDF1899E8A5918768C4C0F02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EA1A6E4CC1A49386F5D7B763 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4BF2D2D812F856B0A2827087 /* Build configuration list for PBXProject "SwipeKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE4D6457BE0D3EEE8F736E83 /* Debug */,
+				749F8751FBF8744156E64758 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8C1A126E7E5626AFA14DFE8C /* Build configuration list for PBXNativeTarget "SwipeKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BDF1899E8A5918768C4C0F02 /* Debug */,
+				EA1A6E4CC1A49386F5D7B763 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B4F1FFC40B06BF739F37CC2A /* Build configuration list for PBXNativeTarget "SwipeKeyboardExt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A86D548B56046C1D7F5C7F16 /* Debug */,
+				45748EE5FC84E84C54EECE4D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		59FAA6B2089766298DD5CB53 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		738287698D61794EC0205886 /* SwipeKeyboardUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwipeKeyboardUI;
+		};
+		81CE291E90698DED9067B060 /* SwipeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwipeCore;
+		};
+		9FB74E2998D5B640128CCE79 /* VoiceBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VoiceBridge;
+		};
+		B5F27C467747543E2200F5C6 /* SwipeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwipeCore;
+		};
+		C4FE4609040C2BAFA15A995F /* VoiceBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VoiceBridge;
+		};
+		C783D7927045FF1B8D680DC2 /* SwipeKeyboardUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwipeKeyboardUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 3F91C58C02F6BEA0C0B475F8 /* Project object */;
+}

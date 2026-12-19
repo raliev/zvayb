@@ -1,0 +1,83 @@
+name: SwipeKeyboard
+options:
+  bundleIdPrefix: com.raufaliev
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: QT97GMDQKJ   # Personal Team (free Apple ID)
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  SwipeKeyboardPkg:
+    path: ..
+targets:
+  SwipeKeyboard:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - target: SwipeKeyboardExt
+      - package: SwipeKeyboardPkg
+        product: SwipeCore
+      - package: SwipeKeyboardPkg
+        product: SwipeKeyboardUI
+      - package: SwipeKeyboardPkg
+        product: VoiceBridge
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.raufaliev.swipekeyboard]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Zvayb
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIBackgroundModes: [audio]
+        NSMicrophoneUsageDescription: Чтобы записывать диктовку для клавиатуры «Zvayb».
+        NSSpeechRecognitionUsageDescription: Чтобы превращать диктовку в текст прямо на iPhone.
+        NSPhotoLibraryUsageDescription: Чтобы отправлять ваш последний скриншот как контекст для Claude.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.raufaliev.swipekeyboard
+            CFBundleURLSchemes: [swipekeyboard]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.raufaliev.swipekeyboard
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+  SwipeKeyboardExt:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard]
+    dependencies:
+      - package: SwipeKeyboardPkg
+        product: SwipeCore
+      - package: SwipeKeyboardPkg
+        product: SwipeKeyboardUI
+      - package: SwipeKeyboardPkg
+        product: VoiceBridge
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.raufaliev.swipekeyboard]
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Zvayb
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: ru-RU
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.raufaliev.swipekeyboard.keyboard
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"

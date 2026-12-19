@@ -1,0 +1,54 @@
+aint	ain't
+arent	aren't
+cant	can't	cant
+couldnt	couldn't
+couldve	could've
+didnt	didn't
+doesnt	doesn't
+dont	don't
+hadnt	hadn't
+hasnt	hasn't
+havent	haven't
+hed	he'd
+hell	he'll	hell
+heres	here's
+hes	he's
+hows	how's
+id	I'd	id
+ill	I'll	ill
+im	I'm
+isnt	isn't
+itll	it'll
+its	it's	its
+ive	I've
+lets	let's	lets
+mustnt	mustn't
+shed	she'd	shed
+shell	she'll	shell
+shes	she's
+shouldnt	shouldn't
+shouldve	should've
+thatll	that'll
+thats	that's
+theres	there's
+theyd	they'd
+theyll	they'll
+theyre	they're
+theyve	they've
+wasnt	wasn't
+wed	we'd	wed
+well	we'll	well
+were	we're	were
+werent	weren't
+weve	we've
+whats	what's
+wheres	where's
+whos	who's
+wont	won't	wont
+wouldnt	wouldn't
+wouldve	would've
+yall	y'all
+youd	you'd
+youll	you'll
+youre	you're
+youve	you've
