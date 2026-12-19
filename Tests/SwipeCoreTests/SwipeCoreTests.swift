@@ -58,7 +58,8 @@ final class SwipeCoreTests: XCTestCase {
         let buf = Buffer()
         let engine = InputEngine(output: buf, lexicon: Self.lexicon)
         var logged: [String] = []
-        engine.onSwipeCommitted = { logged.append($0.word) }
+        var samples: [SwipeSample] = []
+        engine.onSwipeCommitted = { logged.append($0.word); samples.append($0) }
         engine.swipe(points: path("при"), candidates: [
             SwipeCandidate(word: "при", score: 0, distance: 0, logFreq: 0),
             SwipeCandidate(word: "привет", score: -1, distance: 0, logFreq: 0),
@@ -67,6 +68,30 @@ final class SwipeCoreTests: XCTestCase {
         XCTAssertEqual(buf.text, "Привет")
         engine.tap(KeyboardLayout.russian.keys.first { if case .space = $0.kind { return true }; return false }!)
         XCTAssertEqual(logged, ["привет"])
+        XCTAssertEqual(samples.first?.outcome, .kept)
+        XCTAssertEqual(samples.first?.chosen, 1)
+    }
+
+    func testBackspaceLogsDeletedSwipe() {
+        let buf = Buffer()
+        let engine = InputEngine(output: buf, lexicon: Self.lexicon)
+        engine.languageID = "ru"
+        var samples: [SwipeSample] = []
+        engine.onSwipeCommitted = { samples.append($0) }
+        engine.swipe(points: path("как"), candidates: [SwipeCandidate(word: "как", score: 0, distance: 0, logFreq: 0)])
+        engine.tap(KeyboardLayout.russian.keys.first { $0.kind == .backspace }!)
+        XCTAssertEqual(samples.count, 1)
+        XCTAssertEqual(samples.first?.outcome, .deleted)
+        XCTAssertEqual(samples.first?.language, "ru")
+        let line = try! SwipeSample.encoder.encode(samples[0])
+        XCTAssertEqual(try SwipeSample.decoder.decode(SwipeSample.self, from: line).word, "как")
+    }
+
+    func testTuningKeepsDefaultsForMissingFields() throws {
+        let t = try JSONDecoder().decode(DecoderTuning.self, from: Data(#"{"passRadius":1.5}"#.utf8))
+        XCTAssertEqual(t.passRadius, 1.5)
+        XCTAssertEqual(t.leadMargin, DecoderTuning.defaults.leadMargin)
+        XCTAssertEqual(t.contextPrior, DecoderTuning.defaults.contextPrior)
     }
 
     func testCompletions() {
@@ -131,5 +156,25 @@ final class EnglishTests: XCTestCase {
             XCTAssertEqual(l.width, 11, accuracy: 1e-4)
             XCTAssertEqual(l.height, 6, accuracy: 1e-4)
         }
+    }
+}
+
+final class GeometryAlignmentTests: XCTestCase {
+    func testAlignmentMatchesDecoderGeometry() throws {
+        let d = try BeamDecoder(model: MorphModel.bundledRussian())
+        let l = KeyboardLayout.russian
+        // A slightly wobbly trace so costs are non-zero.
+        var pts: [Pt] = []
+        for (i, c) in "привет".enumerated() {
+            let p = l.keys[l.keyIndex(for: c)!].center
+            pts.append(Pt(p.x + (i % 2 == 0 ? 0.15 : -0.1), p.y + 0.1))
+        }
+        for c in d.decode(pts, limit: 5) where c.isKnown {
+            let g = try XCTUnwrap(d.geometry(pts, word: c.word))
+            // The beam may prune, so its geometry is never better than the exact alignment.
+            XCTAssertLessThanOrEqual(g, c.distance + 1e-3, c.word)
+        }
+        XCTAssertEqual(d.geometry(pts, word: "привет")!, d.decode(pts, limit: 1)[0].distance, accuracy: 1e-3)
+        XCTAssertNil(d.geometry(pts, word: "ъ"))
     }
 }

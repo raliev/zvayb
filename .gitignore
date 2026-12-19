@@ -7,3 +7,7 @@ xcuserdata/
 __pycache__/
 # Context model: exported locally until a trained model is published
 iOS/LM/
+iOS/build/
+scripts/lm/ckpt/
+scripts/lm/tokenizer.json
+scripts/lm/data/

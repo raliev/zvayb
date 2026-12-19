@@ -23,7 +23,7 @@ final class SwipeLog {
         url = dir.appendingPathComponent("swipes.jsonl")
     }
     func append(_ s: SwipeSample) {
-        guard var data = try? JSONEncoder().encode(s) else { return }
+        guard var data = try? SwipeSample.encoder.encode(s) else { return }
         data.append(0x0A)
         if let h = try? FileHandle(forWritingTo: url) {
             h.seekToEndOfFile(); h.write(data); try? h.close()

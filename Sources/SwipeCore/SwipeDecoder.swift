@@ -105,6 +105,19 @@ public final class GeometricDecoder: SwipeDecoder, @unchecked Sendable {
         return Array(out.prefix(limit))
     }
 
+    /// Template score of any word, in or out of the lexicon, given its log-frequency.
+    public func score(_ points: [Pt], word: String, logFreq: Float) -> Float? {
+        var keys: [Int] = []
+        for c in word.lowercased() {
+            guard let k = lexicon.layout.keyIndex(for: c) else { return nil }
+            if keys.last != k { keys.append(k) }
+        }
+        guard points.count >= 2, keys.count >= 2 else { return nil }
+        let n = params.samples
+        let d = dtw(Polyline.resample(points, count: n), Polyline.resample(keys.map { centers[$0] }, count: n))
+        return -d * d / (2 * params.sigma * params.sigma) + params.freqWeight * logFreq
+    }
+
     /// Letter keys within `endRadius` of p, nearest first; always at least one.
     private func nearKeys(_ p: Pt) -> [Int] {
         let r2 = params.endRadius * params.endRadius
@@ -153,9 +166,9 @@ public protocol ContextScorer: AnyObject {
 public enum ContextRerank {
     public struct Weights: Sendable {
         /// Weight of -ln P(word | context).
-        public var context: Float = 1.0
+        public var context: Float = 0.7
         /// Weight of the decoder's own language score (word frequency), kept as a prior.
-        public var prior: Float = 0.3
+        public var prior: Float = 0.15
         public init() {}
     }
 
@@ -168,5 +181,66 @@ public enum ContextRerank {
                                   distance: c.distance, logFreq: c.logFreq, isKnown: c.isKnown)
         }
         return rescored.sorted { $0.score > $1.score }
+    }
+}
+
+/// The beam decoder plus template matching as a safety net. The beam only
+/// spells words whose every letter the trajectory passes close by, so a sloppy
+/// swipe that cuts a corner ("сколько" without reaching the second к) loses the
+/// word entirely and the character model fills the list with made-up spellings.
+/// Template matching compares the whole shape and tolerates that, so its best
+/// dictionary words are moved up: second, or first when the template matcher
+/// clearly prefers them over the beam's best (or the beam's best is made up).
+public final class HybridDecoder: SwipeDecoder, @unchecked Sendable {
+    public struct Params: Sendable {
+        /// How many template matches to move up.
+        public var rescue = 2
+        /// Max template distance (mean, key widths) for a match to replace a made-up spelling.
+        public var leadDistance: Float = 0.45
+        /// Template score margin by which a match must beat the beam's best word to replace it.
+        public var leadMargin: Float = 1.0
+        public init() {}
+    }
+
+    public let beam: BeamDecoder
+    public let templates: GeometricDecoder
+    public var params: Params
+
+    public init(beam: BeamDecoder, templates: GeometricDecoder, params: Params = Params()) {
+        self.beam = beam
+        self.templates = templates
+        self.params = params
+    }
+
+    public func decode(_ points: [Pt], limit: Int = 8) -> [SwipeCandidate] {
+        var out = beam.decode(points, limit: limit)
+        let ranked = templates.decode(points, limit: 40)
+        guard let top = ranked.first else { return out }
+        var slot = min(1, out.count)
+        if let best = out.first, best.word != top.word {
+            if !best.isKnown {
+                if top.distance <= params.leadDistance { slot = 0 }
+            } else if let rival = ranked.first(where: { $0.word == best.word })?.score
+                        ?? templates.score(points, word: best.word, logFreq: best.logFreq) {
+                if top.score - rival > params.leadMargin { slot = 0 }
+            }
+        }
+        for m in ranked.prefix(params.rescue) {
+            if let i = out.firstIndex(where: { $0.word == m.word }) {
+                if i <= slot { slot = max(slot, i + 1); continue }
+                out.remove(at: i)
+            }
+            // Geometry on the beam's own scale, so context re-ranking compares like
+            // with like; the language part is the word's own frequency. A word the
+            // beam can't trace at all gets a heavy geometric penalty.
+            let ref = slot < out.count ? out[slot] : out.last
+            let above = slot > 0 ? out[slot - 1].score : (ref?.score ?? 0) + 2
+            let below = ref.map { slot < out.count ? $0.score : $0.score - 2 } ?? above - 2
+            let geometry = beam.geometry(points, word: m.word) ?? (ref?.distance ?? 0) + 20
+            out.insert(SwipeCandidate(word: m.word, score: (above + below) / 2, distance: geometry,
+                                      logFreq: m.logFreq, isKnown: true), at: slot)
+            slot += 1
+        }
+        return Array(out.prefix(limit))
     }
 }

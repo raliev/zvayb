@@ -51,6 +51,17 @@ public final class KeyboardModel: ObservableObject {
         didSet { slowCalls = 0 }
     }
     public var contextWeights = ContextRerank.Weights()
+
+    /// Decoder and context-model knobs; applied before the next swipe.
+    public var tuning = DecoderTuning.defaults {
+        didSet {
+            guard tuning != oldValue else { return }
+            contextWeights = tuning.contextWeights
+            let t = tuning, decoders = packs.map(\.decoder)
+            // Decoders are only touched on the decode queue.
+            queue.async { decoders.forEach(t.apply) }
+        }
+    }
     @Published public private(set) var lastContextMs: Double = 0
     /// Diagnostics for the host's log.
     public var onDiagnostics: ((String) -> Void)?
@@ -72,6 +83,7 @@ public final class KeyboardModel: ObservableObject {
         self.languageIndex = index
         self.layout = packs[index].layout
         self.engine = InputEngine(output: output, lexicon: packs[index].lexicon)
+        engine.languageID = packs[index].language.id
         engine.onChange = { [weak self] in self?.sync() }
         sync()
     }
@@ -155,6 +167,7 @@ public final class KeyboardModel: ObservableObject {
         languageIndex = (languageIndex + 1) % packs.count
         UserDefaults.standard.set(language.id, forKey: Self.languageDefaultsKey)
         engine.lexicon = packs[languageIndex].lexicon
+        engine.languageID = language.id
         lastCandidates = []
         setPage(.letters)
     }

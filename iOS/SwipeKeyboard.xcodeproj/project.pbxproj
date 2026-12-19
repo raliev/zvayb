@@ -17,6 +17,7 @@
 		945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */; };
 		9986FC305111B090AE0766A5 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */; };
 		9AD05164CE7C693EE32C4067 /* VoiceBridge in Frameworks */ = {isa = PBXBuildFile; productRef = C4FE4609040C2BAFA15A995F /* VoiceBridge */; };
+		A4884367565298C168355FB1 /* TuningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480EA4DC81896A447BFF7ED2 /* TuningView.swift */; };
 		AE90AA2AA3B9E1B8A3A1816E /* LM in Resources */ = {isa = PBXBuildFile; fileRef = 4FB0A7AB5F2C592B0804EC65 /* LM */; };
 		B5850FEBB5F35CA54831D50A /* SwipeKeyboardUI in Frameworks */ = {isa = PBXBuildFile; productRef = 738287698D61794EC0205886 /* SwipeKeyboardUI */; };
 		BEAD431E68569B9033D6657F /* SwipeLM in Frameworks */ = {isa = PBXBuildFile; productRef = 4A63E9D2FA196670BB429FB2 /* SwipeLM */; };
@@ -52,6 +53,7 @@
 /* Begin PBXFileReference section */
 		13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeKeyboardApp.swift; sourceTree = "<group>"; };
+		480EA4DC81896A447BFF7ED2 /* TuningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningView.swift; sourceTree = "<group>"; };
 		4FB0A7AB5F2C592B0804EC65 /* LM */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LM; sourceTree = SOURCE_ROOT; };
 		501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
 		5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeClient.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				9521A4D80418FF6956940897 /* Info.plist */,
 				745293CC8920EE4209CF148F /* ScreenshotProvider.swift */,
 				1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */,
+				480EA4DC81896A447BFF7ED2 /* TuningView.swift */,
 				79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */,
 			);
 			path = App;
@@ -265,6 +268,7 @@
 				15C5158CBA76116BA0BFEEF3 /* ClaudeClient.swift in Sources */,
 				21017D12C9C5BD7522661524 /* ScreenshotProvider.swift in Sources */,
 				1935708903B0663DA258ADAA /* SwipeKeyboardApp.swift in Sources */,
+				A4884367565298C168355FB1 /* TuningView.swift in Sources */,
 				945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

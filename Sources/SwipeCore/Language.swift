@@ -46,7 +46,8 @@ public struct LanguagePack: @unchecked Sendable {
     public static func bundled(_ language: Language) throws -> LanguagePack {
         let model = try MorphModel.bundled(language)
         let lexicon = try Lexicon.bundled(language)
+        let beam = BeamDecoder(model: model, layout: language.letterLayout)
         return LanguagePack(language: language, lexicon: lexicon,
-                            decoder: BeamDecoder(model: model, layout: language.letterLayout))
+                            decoder: HybridDecoder(beam: beam, templates: GeometricDecoder(lexicon: lexicon)))
     }
 }

@@ -15,9 +15,14 @@ public enum VoiceBridge {
     public static var sharedDefaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
     /// Experimental context model on/off.
     public static let contextModelKey = "experimentalContextModel"
+    /// Swipe journal on/off (default on) and how many swipes it keeps.
+    public static let swipeLogKey = "swipeLogEnabled"
+    public static let swipeLogLimitKey = "swipeLogLimit"
+    public static let defaultSwipeLogLimit = 2000
 
     static let commandNotification = "com.raufaliev.swipekeyboard.command"
     static let statusNotification = "com.raufaliev.swipekeyboard.status"
+    static let settingsNotification = "com.raufaliev.swipekeyboard.settings"
 
     public struct Request: Codable, Equatable, Sendable {
         public var id: UUID
@@ -165,6 +170,12 @@ public enum VoiceBridge {
     }
     public static func observeStatus(_ handler: @escaping () -> Void) -> DarwinObserver {
         DarwinObserver(statusNotification, handler)
+    }
+
+    // App -> keyboard: shared settings changed, re-read them.
+    public static func settingsChanged() { post(settingsNotification) }
+    public static func observeSettings(_ handler: @escaping () -> Void) -> DarwinObserver {
+        DarwinObserver(settingsNotification, handler)
     }
 }
 

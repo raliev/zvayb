@@ -41,6 +41,7 @@ struct ContentView: View {
                     }
                 }
                 Section {
+                    NavigationLink("Свайп-набор и журнал") { TuningView() }
                     NavigationLink("Голосовой ввод и Claude") { SettingsView() }
                 } footer: {
                     Text("🎤 на клавиатуре — надиктовать текст; 📷 — то же, плюс последний скриншот как контекст. Claude перескажет или переведёт на язык клавиатуры.")
@@ -196,7 +197,10 @@ struct ExperimentalSection: View {
         Section {
             Toggle("Контекстная модель", isOn: $contextModel)
                 .disabled(!modelInstalled)
-                .onChange(of: contextModel) { VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.contextModelKey) }
+                .onChange(of: contextModel) {
+                    VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.contextModelKey)
+                    VoiceBridge.settingsChanged()
+                }
         } header: {
             Text("Экспериментально")
         } footer: {

@@ -8,11 +8,45 @@ public protocol TextOutput: AnyObject {
     func deleteBackward()
 }
 
-/// A finished swipe and the word the user kept, for offline tuning.
+/// A finished swipe and what became of it, for offline tuning and training.
+/// Fields after `candidates` are optional so older logs still decode.
 public struct SwipeSample: Codable, Sendable {
+    public enum Outcome: String, Codable, Sendable {
+        /// The word (possibly picked from the suggestions) stayed in the text.
+        case kept
+        /// Backspace removed the swiped word right away.
+        case deleted
+        /// The text changed some other way (cursor moved, word edited).
+        case edited
+    }
+
     public var points: [Pt]
+    /// Word in the text when the swipe was resolved, lowercased.
     public var word: String
     public var candidates: [String]
+    public var outcome: Outcome?
+    /// Index in `candidates` of `word`; 0 = the decoder's first choice.
+    public var chosen: Int?
+    public var language: String?
+    /// End of the text before the swipe.
+    public var context: String?
+    public var date: Date?
+
+    public init(points: [Pt], word: String, candidates: [String], outcome: Outcome? = nil, chosen: Int? = nil,
+                language: String? = nil, context: String? = nil, date: Date? = nil) {
+        self.points = points
+        self.word = word
+        self.candidates = candidates
+        self.outcome = outcome
+        self.chosen = chosen
+        self.language = language
+        self.context = context
+        self.date = date
+    }
+
+    /// JSONL coding used by the swipe logs (ISO 8601 dates, for Python tools).
+    public static var encoder: JSONEncoder { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }
+    public static var decoder: JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }
 }
 
 /// Keyboard behaviour independent of UI and platform: taps, swipes, shift,
@@ -26,7 +60,10 @@ public final class InputEngine {
     public private(set) var activeSuggestion: Int?
 
     public var onChange: (() -> Void)?
+    /// Every swipe once its fate is known (kept, deleted or edited).
     public var onSwipeCommitted: ((SwipeSample) -> Void)?
+    /// Language id recorded in swipe samples.
+    public var languageID = ""
 
     private let output: TextOutput
     /// Word list for tap completions; replaced when the language changes.
@@ -40,6 +77,9 @@ public final class InputEngine {
         var spaced: Bool
         var inserted: String
         var casing: Casing
+        var chosen = 0
+        var context: String
+        var date = Date()
     }
     private var pending: PendingSwipe?
 
@@ -98,6 +138,7 @@ public final class InputEngine {
             // Backspace right after a swipe removes the whole word, like Gboard.
             for _ in 0..<p.inserted.count { output.deleteBackward() }
             pending = nil
+            report(p, .deleted)
             clearSuggestions()
         } else {
             commitPending()
@@ -123,7 +164,7 @@ public final class InputEngine {
         if shift == .once { shift = .off }
 
         pending = PendingSwipe(points: points, candidates: candidates.map(\.word),
-                               spaced: spaced, inserted: text, casing: casing)
+                               spaced: spaced, inserted: text, casing: casing, context: String(ctx.suffix(80)))
         suggestions = Array(candidates.prefix(5).map(\.word))
         activeSuggestion = 0
         onChange?()
@@ -137,6 +178,7 @@ public final class InputEngine {
             let text = (p.spaced ? " " : "") + apply(p.casing, word)
             output.insertText(text)
             p.inserted = text
+            p.chosen = index
             pending = p
             activeSuggestion = index
         } else {
@@ -167,10 +209,13 @@ public final class InputEngine {
     public func commitPending() {
         guard let p = pending else { return }
         pending = nil
-        let kept = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
-        if context.hasSuffix(p.inserted) {
-            onSwipeCommitted?(SwipeSample(points: p.points, word: kept, candidates: p.candidates))
-        }
+        report(p, context.hasSuffix(p.inserted) ? .kept : .edited)
+    }
+
+    private func report(_ p: PendingSwipe, _ outcome: SwipeSample.Outcome) {
+        let word = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
+        onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates, outcome: outcome,
+                                      chosen: p.chosen, language: languageID, context: p.context, date: p.date))
     }
 
     // MARK: Helpers

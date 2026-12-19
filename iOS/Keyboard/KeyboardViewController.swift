@@ -19,6 +19,9 @@ final class KeyboardViewController: UIInputViewController {
     private var model: KeyboardModel?
     private var voice: VoiceClient?
     private var heightConstraint: NSLayoutConstraint?
+    private var settingsObserver: DarwinObserver?
+    private var journalEnabled = true
+    private var journalLimit = VoiceBridge.defaultSwipeLogLimit
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -41,6 +44,22 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         voice?.resume()
+        applySettings()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        // Settle the last swipe so it reaches the journal.
+        model?.engine.commitPending()
+    }
+
+    /// Re-reads everything the app lets the user change.
+    private func applySettings() {
+        guard let model else { return }
+        let d = VoiceBridge.sharedDefaults
+        model.tuning = DecoderTuning.load(from: d)
+        journalEnabled = d?.object(forKey: VoiceBridge.swipeLogKey) as? Bool ?? true
+        journalLimit = d?.object(forKey: VoiceBridge.swipeLogLimitKey) as? Int ?? VoiceBridge.defaultSwipeLogLimit
         updateContextModel()
     }
 
@@ -86,6 +105,12 @@ final class KeyboardViewController: UIInputViewController {
         self.model = model
         voice = VoiceClient(controller: self, model: model)
         model.onDiagnostics = { VoiceBridge.log("kbd", $0) }
+        model.engine.onSwipeCommitted = { [weak self] sample in
+            guard let self, self.journalEnabled, let line = try? SwipeSample.encoder.encode(sample) else { return }
+            SwipeJournal.append(line, keep: self.journalLimit)
+        }
+        // Sliders in the app take effect while its own test field is in use.
+        settingsObserver = VoiceBridge.observeSettings { [weak self] in self?.applySettings() }
 
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -100,7 +125,7 @@ final class KeyboardViewController: UIInputViewController {
         ])
         host.didMove(toParent: self)
         view.setNeedsLayout()
-        updateContextModel()
+        applySettings()
     }
 
     override func viewWillLayoutSubviews() {

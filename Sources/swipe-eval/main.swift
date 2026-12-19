@@ -9,8 +9,8 @@ import SwipeLM
 //   swipe-eval --sentences s.txt --lm DIR   words swiped in sentence context, with/without the
 //                                   context model (DIR = folder with ContextLM.mlmodelc)
 //   swipe-eval --lm DIR --tokcheck f.tsv    compare the Swift tokenizer with Python ("text<TAB>ids")
-// Options: --lang ru|en  --decoder beam|geo  --nodict (beam: spell without dictionary)
-//          --n 2000  --noise 0.22  --seed 1  --sigma/--freq (geo)
+// Options: --lang ru|en  --decoder hybrid|beam|geo  --lead 0.45 --margin 1 (hybrid)  --nodict (beam: spell without dictionary)
+//          --n 2000  --noise 0.22  --cut 0.3 (corner-cutting)  --seed 1  --sigma/--freq (geo)
 //          --set name=value (beam params: passRadius sigmaPass sigmaStraight charWeight
 //                            wordWeight unknownWordCost oovPenalty repeatCost)
 
@@ -37,8 +37,18 @@ struct Rng: RandomNumberGenerator {
 
 /// Catmull-Rom spline through jittered key centres: rounded corners like a
 /// real finger, plus independent per-key aim error.
+/// `cut` pulls each turn towards its neighbours' midpoint (sloppy corner-cutting).
+let cut = opt("--cut").flatMap(Float.init) ?? 0
+
 func synthesize(_ keys: [Pt], noise: Float, rng: inout Rng) -> [Pt] {
-    let ctrl = keys.map { Pt($0.x + rng.gauss() * noise, $0.y + rng.gauss() * noise) }
+    var ctrl = keys.map { Pt($0.x + rng.gauss() * noise, $0.y + rng.gauss() * noise) }
+    if cut > 0, ctrl.count > 2 {
+        let orig = ctrl
+        for i in 1..<(orig.count - 1) {
+            let mid = (orig[i - 1] + orig[i + 1]) * 0.5
+            ctrl[i] = orig[i] + (mid - orig[i]) * cut
+        }
+    }
     guard ctrl.count >= 2 else { return ctrl }
     let ext = [ctrl[0]] + ctrl + [ctrl[ctrl.count - 1]]
     var out: [Pt] = []
@@ -86,8 +96,17 @@ if opt("--decoder") == "geo" {
         default: print("unknown param \(kv[0])")
         }
     }
-    decoder = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout, params: params)
-    print("decoder: beam\(params.useDictionary ? "" : " (no dictionary)")")
+    let beam = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout, params: params)
+    if opt("--decoder") == "beam" {
+        decoder = beam
+        print("decoder: beam\(params.useDictionary ? "" : " (no dictionary)")")
+    } else {
+        var hp = HybridDecoder.Params()
+        if let v = opt("--lead").flatMap(Float.init) { hp.leadDistance = v }
+        if let v = opt("--margin").flatMap(Float.init) { hp.leadMargin = v }
+        decoder = HybridDecoder(beam: beam, templates: GeometricDecoder(lexicon: lexicon), params: hp)
+        print("decoder: hybrid (beam + template rescue)")
+    }
 }
 
 let contextLM: ContextLM? = try opt("--lm").map { try ContextLM(directory: URL(fileURLWithPath: $0)) }
@@ -162,9 +181,13 @@ var cases: [Case] = []
 
 if let path = opt("--log") {
     let text = try String(contentsOfFile: path, encoding: .utf8)
-    let dec = JSONDecoder()
+    let dec = SwipeSample.decoder
     for line in text.split(separator: "\n") {
-        if let s = try? dec.decode(SwipeSample.self, from: Data(line.utf8)) { cases.append(Case(word: s.word, points: s.points)) }
+        // Only swipes whose word stayed in the text have a trustworthy label.
+        if let s = try? dec.decode(SwipeSample.self, from: Data(line.utf8)), (s.outcome ?? .kept) == .kept,
+           s.language == nil || s.language == language.id {
+            cases.append(Case(word: s.word, points: s.points))
+        }
     }
     print("replaying \(cases.count) recorded swipes")
 } else if let path = opt("--words") {

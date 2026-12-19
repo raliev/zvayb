@@ -70,6 +70,17 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
         return ctx.run(limit: limit)
     }
 
+    /// Geometric cost of the best alignment of `word` to the trajectory, on the
+    /// same scale as `SwipeCandidate.distance` from `decode` (nil if the word
+    /// can't be traced). Lets other decoders' candidates be compared fairly.
+    public func geometry(_ raw: [Pt], word: String) -> Float? {
+        guard raw.count >= 2 else { return nil }
+        // Characters without a key (the apostrophe in "don't") are skipped, like in swiping.
+        let codes = word.lowercased().compactMap { model.code($0) }
+        guard codes.count >= 2 else { return nil }
+        return Search(decoder: self, raw: raw).align(codes)
+    }
+
     /// Per-swipe working state.
     private struct Search {
         let d: BeamDecoder
@@ -138,6 +149,44 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
                 sum += pts[k].dist2(A + ab * t)
             }
             return sum * straightScale
+        }
+
+        /// Exact best alignment of a fixed letter sequence, with the same costs as the beam.
+        func align(_ codes: [Int]) -> Float? {
+            var key = d.keyOfCode[codes[0]]
+            var states: [Int: Float] = [:]          // trajectory index -> best cost so far
+            for j32 in passes[key] {
+                let j = Int(j32)
+                let head = headCost(key, j)
+                if head > p.maxEndCost { break }
+                states[j] = min(states[j] ?? .infinity, passCost[key][j] + head)
+            }
+            for code in codes.dropFirst() {
+                let next = d.keyOfCode[code]
+                var out: [Int: Float] = [:]
+                if next == key {
+                    for (j, c) in states { out[j] = c + p.repeatCost }
+                } else {
+                    for (j, c) in states {
+                        for j32 in passes[next] where Int(j32) > j {
+                            let seg = straightness(j, Int(j32))
+                            if seg > p.maxSegmentCost { break }
+                            let t = c + seg + passCost[next][Int(j32)]
+                            if t < out[Int(j32)] ?? .infinity { out[Int(j32)] = t }
+                        }
+                    }
+                }
+                guard !out.isEmpty else { return nil }
+                states = out
+                key = next
+            }
+            var best: Float?
+            for (j, c) in states {
+                let tail = tailCost(key, j)
+                guard tail <= p.maxEndCost else { continue }
+                best = min(best ?? .infinity, c + tail)
+            }
+            return best
         }
 
         mutating func run(limit: Int) -> [SwipeCandidate] {
