@@ -1,0 +1,5 @@
+# On the GPU machine. RTX 50xx (Blackwell) needs a CUDA 12.8+ build of PyTorch:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.7
+tokenizers
+numpy

@@ -1,0 +1,5 @@
+# On the Mac (Core ML conversion). coremltools is tested with torch 2.7.
+torch==2.7.0
+coremltools>=9
+tokenizers
+numpy

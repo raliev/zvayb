@@ -85,6 +85,8 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
         var buckets: [[State]]
         var known: [String: Float] = [:]
         var free: [String: Float] = [:]
+        /// Geometric part of each word's best total, so context models can re-weight the rest.
+        var geometry: [String: Float] = [:]
 
         init(decoder: BeamDecoder, raw: [Pt]) {
             d = decoder
@@ -163,9 +165,15 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
             }
 
             var out: [SwipeCandidate] = []
-            for (w, c) in known { out.append(SwipeCandidate(word: w, score: -c, distance: c, logFreq: 0, isKnown: true)) }
+            // distance = geometric cost; logFreq = -(language cost): word frequency for
+            // dictionary words, character model + out-of-vocabulary penalty otherwise.
+            for (w, c) in known {
+                let g = geometry[w] ?? c
+                out.append(SwipeCandidate(word: w, score: -c, distance: g, logFreq: g - c, isKnown: true))
+            }
             for (w, c) in free where known[w] == nil {
-                out.append(SwipeCandidate(word: w, score: -c, distance: c, logFreq: 0, isKnown: false))
+                let g = geometry[w] ?? c
+                out.append(SwipeCandidate(word: w, score: -c, distance: g, logFreq: g - c, isKnown: false))
             }
             out.sort { $0.score > $1.score }
             // Keep at most two made-up spellings so dictionary words stay visible.
@@ -254,7 +262,7 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
                     var wc = d.model.wordCost(w.lowercased()) ?? d.model.wordCost(key) ?? p.unknownWordCost
                     if wc == p.unknownWordCost && w.contains("ё") { wc += 0.5 }   // prefer е spelling on ties
                     let total = geo + p.wordWeight * wc
-                    if total < known[w] ?? .infinity { known[w] = total }
+                    if total < known[w] ?? .infinity { known[w] = total; geometry[w] = geo }
                 }
             } else {
                 let total = geo + s.lm + p.charWeight * d.model.charCost(s.ctx, d.model.boundary) + p.oovPenalty
@@ -263,6 +271,7 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
                 let w = word(idx)
                 if total < free[w] ?? .infinity {
                     free[w] = total
+                    geometry[w] = geo
                     if free.count > 8, let (wk, _) = free.max(by: { $0.value < $1.value }) { free[wk] = nil }
                 }
             }

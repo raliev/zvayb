@@ -42,6 +42,21 @@ public final class KeyboardModel: ObservableObject {
     public var onVoiceRelease: (() -> Void)?
     public var voiceEnabled: Bool { onVoiceStart != nil }
 
+    // MARK: Experimental context model
+
+    /// Re-ranks swipe candidates by the preceding text. Set by the host only
+    /// when the user enabled it; any failure or slowness switches it off for
+    /// the session, so the keyboard keeps working on the plain decoder.
+    public var contextScorer: ContextScorer? {
+        didSet { slowCalls = 0 }
+    }
+    public var contextWeights = ContextRerank.Weights()
+    @Published public private(set) var lastContextMs: Double = 0
+    /// Diagnostics for the host's log.
+    public var onDiagnostics: ((String) -> Void)?
+    private var slowCalls = 0
+    private static let slowThresholdMs = 150.0
+
     private let queue = DispatchQueue(label: "swipe.decode", qos: .userInteractive)
     /// Drags shorter than this (key widths) are taps.
     private let tapSlop: Float = 0.45
@@ -81,16 +96,40 @@ public final class KeyboardModel: ObservableObject {
 
         let index = languageIndex
         let decoder = packs[index].decoder
+        let scorer = contextScorer
+        let weights = contextWeights
+        let context = scorer == nil ? "" : engine.contextBeforeCursor
         queue.async { [weak self] in
             let t = Date()
-            let candidates = decoder.decode(points, limit: 8)
+            var candidates = decoder.decode(points, limit: scorer == nil ? 8 : 16)
             let ms = Date().timeIntervalSince(t) * 1000
+            var lmMs: Double = 0
+            if let scorer, candidates.count > 1 {
+                let t2 = Date()
+                let lp = scorer.logProbs(context: context, candidates: candidates.map(\.word))
+                lmMs = Date().timeIntervalSince(t2) * 1000
+                if lp.contains(where: { $0 != nil }) {
+                    candidates = ContextRerank.apply(candidates, logProbs: lp, weights: weights)
+                }
+            }
+            candidates = Array(candidates.prefix(8))
             DispatchQueue.main.async {
                 guard let self, self.languageIndex == index else { return }
                 self.lastCandidates = candidates
                 self.lastDecodeMs = ms
+                if scorer != nil { self.noteContextTiming(lmMs) }
                 self.engine.swipe(points: points, candidates: candidates)
             }
+        }
+    }
+
+    private func noteContextTiming(_ ms: Double) {
+        lastContextMs = ms
+        if ms > Self.slowThresholdMs { slowCalls += 1 } else { slowCalls = 0 }
+        if slowCalls == 1 || ms > Self.slowThresholdMs { onDiagnostics?(String(format: "context model %.0f ms", ms)) }
+        if slowCalls >= 3 {
+            onDiagnostics?("context model too slow, disabled for this session")
+            contextScorer = nil
         }
     }
 

@@ -146,6 +146,8 @@ struct SettingsView: View {
                 Text("Например: «пиши на ты», «без эмодзи», «подписывайся Рауф».")
             }
 
+            ExperimentalSection()
+
             Section("Разрешения") {
                 PermissionRow(title: "Микрофон", granted: VoiceSession.micAuthorized) {
                     if #available(iOS 17, *) { _ = await AVAudioApplication.requestRecordPermission() }
@@ -176,6 +178,31 @@ struct SettingsView: View {
             check = "Работает: \(model) ответил «\(reply)»"
         } catch {
             check = error.localizedDescription
+        }
+    }
+}
+
+/// Experimental features the keyboard reads from the shared App Group settings.
+struct ExperimentalSection: View {
+    @State private var contextModel = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.contextModelKey) ?? false
+
+    private var modelInstalled: Bool {
+        guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
+        return FileManager.default.fileExists(
+            atPath: plugins.appendingPathComponent("SwipeKeyboardExt.appex/LM/ContextLM.mlmodelc").path)
+    }
+
+    var body: some View {
+        Section {
+            Toggle("Контекстная модель", isOn: $contextModel)
+                .disabled(!modelInstalled)
+                .onChange(of: contextModel) { VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.contextModelKey) }
+        } header: {
+            Text("Экспериментально")
+        } footer: {
+            Text(modelInstalled
+                 ? "Выбирает слово после свайпа с учётом предыдущих слов. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе она отключается сама до перезапуска клавиатуры."
+                 : "Модель не установлена в этой сборке.")
         }
     }
 }

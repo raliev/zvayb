@@ -4,8 +4,9 @@ public struct SwipeCandidate: Sendable, Equatable {
     public let word: String
     /// Log-probability-like score; higher is better.
     public let score: Float
-    /// Mean trajectory-to-template distance in key widths (diagnostics).
+    /// Geometric cost: how badly the trajectory fits the word (lower is better).
     public let distance: Float
+    /// Language part of the score (log-probability-like, higher is better).
     public let logFreq: Float
     /// false for a spelling assembled by the character model, not found in the dictionary.
     public let isKnown: Bool
@@ -139,5 +140,33 @@ public final class GeometricDecoder: SwipeDecoder, @unchecked Sendable {
             swap(&prevLen, &curLen)
         }
         return prev[n - 1] / Float(max(prevLen[n - 1], 1))
+    }
+}
+
+/// Scores candidates by how likely they are after the text before the cursor.
+public protocol ContextScorer: AnyObject {
+    /// ln P(candidate | context) per candidate, nil where it can't score one.
+    func logProbs(context: String, candidates: [String]) -> [Float?]
+}
+
+/// Combines swipe geometry with a context model's probabilities.
+public enum ContextRerank {
+    public struct Weights: Sendable {
+        /// Weight of -ln P(word | context).
+        public var context: Float = 1.0
+        /// Weight of the decoder's own language score (word frequency), kept as a prior.
+        public var prior: Float = 0.3
+        public init() {}
+    }
+
+    public static func apply(_ candidates: [SwipeCandidate], logProbs: [Float?],
+                             weights: Weights = Weights()) -> [SwipeCandidate] {
+        let rescored = zip(candidates, logProbs).map { c, lp -> SwipeCandidate in
+            // Without a context score, fall back to the prior at full weight.
+            let language = lp.map { weights.context * $0 + weights.prior * c.logFreq } ?? (weights.context + weights.prior) * c.logFreq
+            return SwipeCandidate(word: c.word, score: -c.distance + language,
+                                  distance: c.distance, logFreq: c.logFreq, isKnown: c.isKnown)
+        }
+        return rescored.sorted { $0.score > $1.score }
     }
 }

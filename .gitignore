@@ -5,3 +5,5 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 __pycache__/
+# Context model: exported locally until a trained model is published
+iOS/LM/

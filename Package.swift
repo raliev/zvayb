@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "SwipeCore", targets: ["SwipeCore"]),
         .library(name: "SwipeKeyboardUI", targets: ["SwipeKeyboardUI"]),
         .library(name: "VoiceBridge", targets: ["VoiceBridge"]),
+        .library(name: "SwipeLM", targets: ["SwipeLM"]),
         .executable(name: "SwipeDemoMac", targets: ["SwipeDemoMac"]),
         .executable(name: "swipe-eval", targets: ["swipe-eval"]),
     ],
@@ -21,11 +22,13 @@ let package = Package(
             .copy("Resources/en_freq.bin"), .copy("Resources/en_charlm.bin"),
             .copy("Resources/en_variants.txt"),
         ]),
+        // Optional on-device context model (Core ML); model files are installed separately.
+        .target(name: "SwipeLM", dependencies: ["SwipeCore"]),
         // Keyboard <-> container app channel for voice input (iOS).
         .target(name: "VoiceBridge"),
         .target(name: "SwipeKeyboardUI", dependencies: ["SwipeCore"]),
-        .executableTarget(name: "SwipeDemoMac", dependencies: ["SwipeCore", "SwipeKeyboardUI"]),
-        .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore"]),
+        .executableTarget(name: "SwipeDemoMac", dependencies: ["SwipeCore", "SwipeKeyboardUI", "SwipeLM"]),
+        .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore", "SwipeLM"]),
         .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore"]),
     ]
 )

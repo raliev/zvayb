@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import SwipeCore
 import SwipeKeyboardUI
+import SwipeLM
 
 /// Stands in for the iOS text field (UITextDocumentProxy): the keyboard can
 /// only insert, delete backwards and read the text before the cursor.
@@ -36,12 +37,18 @@ final class AppState {
     let buffer = TextBuffer()
     let log = SwipeLog()
     let model: KeyboardModel
+    let contextLM: ContextLM?
 
     init() {
         let packs: [LanguagePack]
         do { packs = try [LanguagePack.bundled(.russian), LanguagePack.bundled(.english)] }
         catch { fatalError("resources: \(error)") }
         model = KeyboardModel(output: buffer, packs: packs)
+        // Context model exported by scripts/lm/export_coreml.py, if present.
+        let lmDir = URL(fileURLWithPath: "iOS/LM")
+        contextLM = FileManager.default.fileExists(atPath: lmDir.appendingPathComponent("ContextLM.mlmodelc").path)
+            ? try? ContextLM(directory: lmDir) : nil
+        model.contextScorer = contextLM
         model.engine.onSwipeCommitted = { [log] in log.append($0) }
     }
 }
@@ -59,7 +66,7 @@ struct SwipeDemoApp: App {
 
     var body: some Scene {
         WindowGroup("Zvayb") {
-            DemoView(buffer: state.buffer, model: state.model, logPath: state.log.url.path)
+            DemoView(buffer: state.buffer, model: state.model, logPath: state.log.url.path, contextLM: state.contextLM)
         }
         .windowResizability(.contentSize)
     }
@@ -69,6 +76,7 @@ struct DemoView: View {
     @ObservedObject var buffer: TextBuffer
     @ObservedObject var model: KeyboardModel
     let logPath: String
+    let contextLM: ContextLM?
     @State private var width: CGFloat = 560
 
     var body: some View {
@@ -96,7 +104,7 @@ struct DemoView: View {
             }
             .frame(width: width)
             Divider()
-            DebugPanel(model: model, logPath: logPath)
+            DebugPanel(model: model, logPath: logPath, contextLM: contextLM)
                 .frame(width: 300)
         }
     }
@@ -105,12 +113,22 @@ struct DemoView: View {
 struct DebugPanel: View {
     @ObservedObject var model: KeyboardModel
     let logPath: String
+    let contextLM: ContextLM?
+    @State private var useContext = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Кандидаты").font(.headline)
             Text(String(format: "декодирование: %.1f мс", model.lastDecodeMs))
                 .font(.caption).foregroundColor(.secondary)
+            if let contextLM {
+                Toggle("Контекстная модель", isOn: $useContext)
+                    .onChange(of: useContext) { model.contextScorer = $0 ? contextLM : nil }
+                Text(String(format: "контекст: %.1f мс", model.lastContextMs))
+                    .font(.caption).foregroundColor(.secondary)
+            } else {
+                Text("Контекстная модель не найдена (iOS/LM)").font(.caption).foregroundColor(.secondary)
+            }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
                 GridRow {
                     Text("слово"); Text("цена"); Text("")

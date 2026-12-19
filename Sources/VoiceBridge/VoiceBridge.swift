@@ -11,6 +11,11 @@ public enum VoiceBridge {
     public static let appGroup = "group.com.raufaliev.swipekeyboard"
     public static let appURL = URL(string: "swipekeyboard://voice")!
 
+    /// Settings the keyboard reads (requires Full Access on the keyboard side).
+    public static var sharedDefaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
+    /// Experimental context model on/off.
+    public static let contextModelKey = "experimentalContextModel"
+
     static let commandNotification = "com.raufaliev.swipekeyboard.command"
     static let statusNotification = "com.raufaliev.swipekeyboard.status"
 

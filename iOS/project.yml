@@ -52,10 +52,18 @@ targets:
   SwipeKeyboardExt:
     type: app-extension
     platform: iOS
-    sources: [Keyboard]
+    sources:
+      - Keyboard
+      # Context model from scripts/lm/export_coreml.py, copied as a folder.
+      - path: LM
+        type: folder
+        optional: true
+        buildPhase: resources
     dependencies:
       - package: SwipeKeyboardPkg
         product: SwipeCore
+      - package: SwipeKeyboardPkg
+        product: SwipeLM
       - package: SwipeKeyboardPkg
         product: SwipeKeyboardUI
       - package: SwipeKeyboardPkg

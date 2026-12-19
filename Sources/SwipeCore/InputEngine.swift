@@ -52,6 +52,8 @@ public final class InputEngine {
     }
 
     private var context: String { output.documentContextBeforeInput ?? "" }
+    /// Text before the cursor, as context for language models.
+    public var contextBeforeCursor: String { context }
 
     // MARK: Taps
 

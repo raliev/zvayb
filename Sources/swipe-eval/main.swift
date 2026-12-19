@@ -1,10 +1,14 @@
 import Foundation
 import SwipeCore
+import SwipeLM
 
 // Measures decoder accuracy.
 //   swipe-eval                      synthetic swipes (noisy splines through key centres)
 //   swipe-eval --words list.txt     synthetic swipes of the given words (e.g. rare forms)
 //   swipe-eval --log swipes.jsonl   real swipes recorded by SwipeDemoMac
+//   swipe-eval --sentences s.txt --lm DIR   words swiped in sentence context, with/without the
+//                                   context model (DIR = folder with ContextLM.mlmodelc)
+//   swipe-eval --lm DIR --tokcheck f.tsv    compare the Swift tokenizer with Python ("text<TAB>ids")
 // Options: --lang ru|en  --decoder beam|geo  --nodict (beam: spell without dictionary)
 //          --n 2000  --noise 0.22  --seed 1  --sigma/--freq (geo)
 //          --set name=value (beam params: passRadius sigmaPass sigmaStraight charWeight
@@ -84,6 +88,73 @@ if opt("--decoder") == "geo" {
     }
     decoder = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout, params: params)
     print("decoder: beam\(params.useDictionary ? "" : " (no dictionary)")")
+}
+
+let contextLM: ContextLM? = try opt("--lm").map { try ContextLM(directory: URL(fileURLWithPath: $0)) }
+
+if let path = opt("--tokcheck"), let lm = contextLM {
+    var ok = 0, total = 0
+    for line in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n") {
+        let parts = line.split(separator: "\t")
+        guard parts.count == 2 else { continue }
+        let expected = parts[1].split(separator: " ").compactMap { Int32($0) }
+        let got = lm.tokenizer.encode(String(parts[0]))
+        total += 1
+        if got == expected { ok += 1 } else if total - ok <= 5 { print("MISMATCH \(parts[0])\n  py \(expected)\n  sw \(got)") }
+    }
+    print("tokenizer parity: \(ok)/\(total)")
+    exit(0)
+}
+
+if let path = opt("--sentences") {
+    // Each word of held-out sentences is swiped (synthetically) with the
+    // previous words as context: measures what the context model adds.
+    let noise = opt("--noise").flatMap(Float.init) ?? 0.22
+    let limit = opt("--n").flatMap(Int.init) ?? 500
+    var rng = Rng(s: UInt64(opt("--seed").flatMap(Int.init) ?? 1))
+    var weights = ContextRerank.Weights()
+    if let w = opt("--ctx-weight").flatMap(Float.init) { weights.context = w }
+    if let w = opt("--prior-weight").flatMap(Float.init) { weights.prior = w }
+    let layout = lexicon.layout
+    let alphabet = Set(language.alphabet)
+    func norm(_ w: String) -> String { w.lowercased().replacingOccurrences(of: "ё", with: "е") }
+    var base = 0, ctx = 0, oracle = 0, n = 0
+    var lmTime: Double = 0
+    var examples: [String] = []
+    for line in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").prefix(limit) {
+        let words = line.split(separator: " ").map(String.init)
+        for (i, raw) in words.enumerated() {
+            let w = raw.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?'-"))
+            guard w.count >= 2, w.allSatisfy({ alphabet.contains($0) }) else { continue }
+            var keys: [Int] = []
+            for c in w { if let k = layout.keyIndex(for: c), keys.last != k { keys.append(k) } }
+            guard keys.count >= 2 else { continue }
+            let pts = synthesize(keys.map { layout.keys[$0].center }, noise: noise, rng: &rng)
+            let cands = decoder.decode(pts, limit: 16)
+            guard !cands.isEmpty else { continue }
+            n += 1
+            let target = norm(w)
+            if norm(cands[0].word) == target { base += 1 }
+            if cands.contains(where: { norm($0.word) == target }) { oracle += 1 }
+            var best = cands[0]
+            if let lm = contextLM {
+                let t = Date()
+                let lp = lm.logProbs(context: words[..<i].joined(separator: " "), candidates: cands.map(\.word))
+                lmTime += Date().timeIntervalSince(t)
+                best = ContextRerank.apply(cands, logProbs: lp, weights: weights)[0]
+            }
+            if norm(best.word) == target { ctx += 1 }
+            if norm(best.word) == target, norm(cands[0].word) != target, examples.count < 8 {
+                examples.append("  fixed: …\(words[max(0, i - 3)..<i].joined(separator: " ")) [\(cands[0].word) → \(best.word)]")
+            }
+        }
+    }
+    let d = Double(max(n, 1))
+    print(String(format: "%d words: top-1 without context %.1f%%, with context %.1f%% (correct word among candidates %.1f%%)",
+                 n, Double(base) / d * 100, Double(ctx) / d * 100, Double(oracle) / d * 100))
+    if contextLM != nil { print(String(format: "context model: %.1f ms per swipe", lmTime / d * 1000)) }
+    examples.forEach { print($0) }
+    exit(0)
 }
 
 struct Case { let word: String; let points: [Pt] }

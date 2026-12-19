@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import SwipeCore
 import SwipeKeyboardUI
+import SwipeLM
 import VoiceBridge
 
 /// iOS keyboard extension entry point. Everything else lives in the shared
@@ -11,6 +12,9 @@ final class KeyboardViewController: UIInputViewController {
     /// iOS often reuses the extension process between appearances; keep the
     /// language packs across controller instances instead of re-loading them.
     private static var packs: [LanguagePack]?
+    private static var contextLM: ContextLM?
+    /// Set after a memory warning: stay on the plain decoder until the extension restarts.
+    private static var contextModelBlocked = false
 
     private var model: KeyboardModel?
     private var voice: VoiceClient?
@@ -37,12 +41,51 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         voice?.resume()
+        updateContextModel()
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        if Self.contextLM != nil {
+            VoiceBridge.log("kbd", "memory warning: unloading context model")
+            model?.contextScorer = nil
+            Self.contextLM = nil
+            Self.contextModelBlocked = true
+        }
+    }
+
+    /// Loads or drops the experimental context model according to the app's setting.
+    private func updateContextModel() {
+        guard let model else { return }
+        let enabled = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.contextModelKey) == true
+            && !Self.contextModelBlocked
+        guard enabled else {
+            model.contextScorer = nil
+            Self.contextLM = nil
+            return
+        }
+        if let lm = Self.contextLM { model.contextScorer = lm; return }
+        guard let dir = ContextLM.locate(in: Bundle(for: Self.self)) else {
+            VoiceBridge.log("kbd", "context model enabled but not installed")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            let t = Date()
+            let lm = try? ContextLM(directory: dir)
+            let ms = Int(Date().timeIntervalSince(t) * 1000)
+            DispatchQueue.main.async {
+                VoiceBridge.log("kbd", lm == nil ? "context model failed to load" : "context model loaded in \(ms) ms")
+                Self.contextLM = lm
+                model.contextScorer = lm
+            }
+        }
     }
 
     private func install(_ packs: [LanguagePack]) {
         let model = KeyboardModel(output: ProxyOutput(self), packs: packs)
         self.model = model
         voice = VoiceClient(controller: self, model: model)
+        model.onDiagnostics = { VoiceBridge.log("kbd", $0) }
 
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -57,6 +100,7 @@ final class KeyboardViewController: UIInputViewController {
         ])
         host.didMove(toParent: self)
         view.setNeedsLayout()
+        updateContextModel()
     }
 
     override func viewWillLayoutSubviews() {
