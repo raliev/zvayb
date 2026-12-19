@@ -221,7 +221,7 @@ device until you export it.
 
 ## Licenses
 
-The dictionary data derive from OpenCorpora (CC BY-SA) and FrequencyWords
-(content CC BY-SA 4.0, code MIT); redistribution follows those terms. The
-datasets used for training keep their own licenses. No license has been
-chosen for the code yet.
+The code is released under the [MIT License](LICENSE). The dictionary data in
+`Sources/SwipeCore/Resources` derive from OpenCorpora (CC BY-SA) and
+FrequencyWords (content CC BY-SA 4.0) and are distributed under those terms.
+The datasets used for training keep their own licenses.
