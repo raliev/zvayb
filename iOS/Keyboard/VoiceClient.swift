@@ -51,13 +51,13 @@ final class VoiceClient {
         case .ok:
             break
         case .noContainer:
-            model.voiceState = .error("Нет общей папки App Group — переустановите приложение")
+            model.voiceState = .error(String(localized: "No shared App Group folder — reinstall the app"))
             return
         case .notWritable(let reason):
             let fullAccess = controller?.hasFullAccess == true
             model.voiceState = .error(fullAccess
-                ? "Полный доступ включён, но общая папка недоступна: \(reason)"
-                : "Включите «Разрешить полный доступ» для «Zvayb» и переключите клавиатуру через 🌐")
+                ? String(localized: "Full Access is on, but the shared folder is unavailable: \(reason)")
+                : String(localized: "Turn on “Allow Full Access” for Zvayb and switch keyboards with 🌐"))
             return
         }
         let context = String((controller?.textDocumentProxy.documentContextBeforeInput ?? "").suffix(600))
@@ -106,11 +106,11 @@ final class VoiceClient {
             let waited = Date().timeIntervalSince(startedAt)
             if waited > 30 {
                 VoiceBridge.log("kbd", "timeout: app never picked up the request")
-                finish(.error("Приложение «Zvayb» не ответило. Откройте его и попробуйте ещё раз"))
+                finish(.error(String(localized: "Zvayb didn’t respond. Open it and try again")))
             } else if waited > 4, case .starting(nil) = model.voiceState {
                 VoiceBridge.log("kbd", "no response after 4s")
                 // The app still picks the command up if opened within a minute.
-                model.voiceState = .starting(hint: "Приложение не отвечает — откройте «Zvayb» вручную и вернитесь")
+                model.voiceState = .starting(hint: String(localized: "The app isn’t responding — open Zvayb manually and come back"))
             }
             return
         }
@@ -125,7 +125,7 @@ final class VoiceClient {
             finish(.idle)
         case .failed:
             VoiceBridge.log("kbd", "failed: \(status.error ?? "?")")
-            finish(.error(status.error ?? "Ошибка"))
+            finish(.error(status.error ?? String(localized: "Error")))
         case .idle:
             break
         }
@@ -155,6 +155,6 @@ final class VoiceClient {
             responder = r.next
         }
         VoiceBridge.log("kbd", "openURL: no UIApplication in responder chain")
-        model.voiceState = .error("Откройте приложение «Zvayb» вручную и вернитесь сюда")
+        model.voiceState = .error(String(localized: "Open the Zvayb app manually and come back here"))
     }
 }

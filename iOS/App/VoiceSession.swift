@@ -67,16 +67,16 @@ final class VoiceSession: ObservableObject {
         status = VoiceBridge.Status()
         status.requestID = request.id
 
-        guard !AppSettings.apiKey.isEmpty else { return fail("Укажите API-ключ Claude в приложении «Zvayb»") }
+        guard !AppSettings.apiKey.isEmpty else { return fail(String(localized: "Enter your Claude API key in the Zvayb app")) }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized, Self.micAuthorized else {
-            return fail("Откройте «Zvayb» и разрешите микрофон и распознавание речи")
+            return fail(String(localized: "Open Zvayb and allow the microphone and speech recognition"))
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: AppSettings.speechLocale)),
-              recognizer.isAvailable else { return fail("Распознавание речи сейчас недоступно") }
+              recognizer.isAvailable else { return fail(String(localized: "Speech recognition is unavailable right now")) }
 
         do { try startEngine() } catch {
             VoiceBridge.log("app", "startEngine failed: \(error)")
-            return fail("Не удалось включить микрофон. Откройте «Zvayb» и попробуйте снова")
+            return fail(String(localized: "Couldn’t turn on the microphone. Open Zvayb and try again"))
         }
 
         let req = SFSpeechAudioBufferRecognitionRequest()
@@ -167,7 +167,7 @@ final class VoiceSession: ObservableObject {
         let dictation = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         lastTranscript = dictation
         VoiceBridge.log("app", "transcript \(dictation.count) chars")
-        guard !dictation.isEmpty else { return fail("Не удалось распознать речь") }
+        guard !dictation.isEmpty else { return fail(String(localized: "Couldn’t recognize any speech")) }
 
         var screenshot: Data?
         if request.withScreenshot {
@@ -175,12 +175,12 @@ final class VoiceSession: ObservableObject {
             VoiceBridge.log("app", "screenshot: \(screenshot.map { "\($0.count / 1024) KB" } ?? "none") photosAuthorized=\(ScreenshotProvider.isAuthorized)")
             if screenshot == nil {
                 if !ScreenshotProvider.isAuthorized {
-                    return fail("Разрешите «Zvayb» доступ к фото, чтобы отправлять скриншот")
+                    return fail(String(localized: "Allow Zvayb to access Photos to send screenshots"))
                 }
                 if ScreenshotProvider.isLimited {
-                    return fail("У «Zvayb» доступ только к выбранным фото — дайте полный доступ к фото в Настройках")
+                    return fail(String(localized: "Zvayb can see only selected photos — give it full Photos access in Settings"))
                 }
-                return fail("Нет свежего скриншота. Сделайте его (боковая кнопка + громкость вверх) и нажмите 📷 снова")
+                return fail(String(localized: "No recent screenshot. Take one (side button + volume up) and tap 📷 again"))
             }
         }
 

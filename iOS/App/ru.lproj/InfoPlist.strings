@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Чтобы записывать диктовку для клавиатуры Zvayb.";
+"NSSpeechRecognitionUsageDescription" = "Чтобы превращать диктовку в текст прямо на iPhone.";
+"NSPhotoLibraryUsageDescription" = "Чтобы отправлять ваш последний скриншот как контекст для Claude.";

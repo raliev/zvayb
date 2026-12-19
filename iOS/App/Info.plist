@@ -32,11 +32,11 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Чтобы записывать диктовку для клавиатуры «Zvayb».</string>
+	<string>To record dictation for the Zvayb keyboard.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Чтобы отправлять ваш последний скриншот как контекст для Claude.</string>
+	<string>To send your latest screenshot to Claude as context.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Чтобы превращать диктовку в текст прямо на iPhone.</string>
+	<string>To turn dictation into text right on your iPhone.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

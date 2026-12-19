@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 settings:
   base:
     DEVELOPMENT_TEAM: QT97GMDQKJ   # Personal Team (free Apple ID)
@@ -37,9 +38,9 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIBackgroundModes: [audio]
-        NSMicrophoneUsageDescription: Чтобы записывать диктовку для клавиатуры «Zvayb».
-        NSSpeechRecognitionUsageDescription: Чтобы превращать диктовку в текст прямо на iPhone.
-        NSPhotoLibraryUsageDescription: Чтобы отправлять ваш последний скриншот как контекст для Claude.
+        NSMicrophoneUsageDescription: To record dictation for the Zvayb keyboard.
+        NSSpeechRecognitionUsageDescription: To turn dictation into text right on your iPhone.
+        NSPhotoLibraryUsageDescription: To send your latest screenshot to Claude as context.
         CFBundleURLTypes:
           - CFBundleURLName: com.raufaliev.swipekeyboard
             CFBundleURLSchemes: [swipekeyboard]

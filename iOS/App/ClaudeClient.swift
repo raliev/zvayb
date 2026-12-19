@@ -91,7 +91,7 @@ struct ClaudeClient {
             (data, response) = try await URLSession.shared.data(for: req)
         } catch {
             if attempt < 1 { return try await send(body, attempt: attempt + 1) }
-            throw APIError(message: "Нет связи с Claude: \(error.localizedDescription)")
+            throw APIError(message: String(localized: "Can’t reach Claude: \(error.localizedDescription)"))
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -104,21 +104,21 @@ struct ClaudeClient {
             }
             let apiMessage = ((json?["error"] as? [String: Any])?["message"] as? String) ?? "HTTP \(status)"
             switch status {
-            case 401: throw APIError(message: "Неверный API-ключ")
-            case 403: throw APIError(message: "Нет доступа: \(apiMessage)")
-            case 404: throw APIError(message: "Модель не найдена: \(apiMessage)")
-            case 429: throw APIError(message: "Превышен лимит запросов, попробуйте позже")
-            default: throw APIError(message: "Ошибка Claude (\(status)): \(apiMessage)")
+            case 401: throw APIError(message: String(localized: "Invalid API key"))
+            case 403: throw APIError(message: String(localized: "Access denied: \(apiMessage)"))
+            case 404: throw APIError(message: String(localized: "Model not found: \(apiMessage)"))
+            case 429: throw APIError(message: String(localized: "Rate limit exceeded, try again later"))
+            default: throw APIError(message: String(localized: "Claude error (\(status)): \(apiMessage)"))
             }
         }
         if json?["stop_reason"] as? String == "refusal" {
-            throw APIError(message: "Claude отказался выполнять запрос")
+            throw APIError(message: String(localized: "Claude declined the request"))
         }
         let blocks = json?["content"] as? [[String: Any]] ?? []
         let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
             .joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw APIError(message: "Пустой ответ от Claude") }
+        guard !text.isEmpty else { throw APIError(message: String(localized: "Empty response from Claude")) }
         return text
     }
 }

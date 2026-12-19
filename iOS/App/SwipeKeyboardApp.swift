@@ -32,25 +32,25 @@ struct ContentView: View {
                 if session.status.phase == .recording || session.status.phase == .processing {
                     RecordingSection(session: session)
                 }
-                Section("Как включить") {
-                    Text("1. Настройки → Основные → Клавиатура → Клавиатуры → Новые клавиатуры → «Zvayb».")
-                    Text("2. Там же нажмите «Zvayb» и включите «Разрешить полный доступ» — без него не работает голосовой ввод.")
-                    Text("3. В любом поле ввода переключитесь на неё кнопкой 🌐.")
-                    Button("Открыть Настройки") {
+                Section("How to enable") {
+                    Text("1. Settings → General → Keyboard → Keyboards → Add New Keyboard → “Zvayb”.")
+                    Text("2. Tap “Zvayb” there and turn on “Allow Full Access” — voice input needs it.")
+                    Text("3. In any text field, switch to it with the 🌐 key.")
+                    Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
                 }
                 Section {
-                    NavigationLink("Свайп-набор и журнал") { TuningView() }
-                    NavigationLink("Голосовой ввод и Claude") { SettingsView() }
+                    NavigationLink("Swipe typing and log") { TuningView() }
+                    NavigationLink("Voice input and Claude") { SettingsView() }
                 } footer: {
-                    Text("🎤 на клавиатуре — надиктовать текст; 📷 — то же, плюс последний скриншот как контекст. Claude перескажет или переведёт на язык клавиатуры.")
+                    Text("🎤 on the keyboard dictates text; 📷 does the same and adds your latest screenshot as context. Claude rewrites or translates it into the keyboard’s language.")
                 }
-                Section("Попробовать") {
+                Section("Try it") {
                     TextEditor(text: $text).frame(minHeight: 140)
                 }
                 if !session.lastTranscript.isEmpty {
-                    Section("Последняя расшифровка") { Text(session.lastTranscript).foregroundColor(.secondary) }
+                    Section("Last transcript") { Text(session.lastTranscript).foregroundColor(.secondary) }
                 }
             }
             .navigationTitle("Zvayb")
@@ -64,18 +64,18 @@ struct RecordingSection: View {
     var body: some View {
         Section {
             if session.status.phase == .recording {
-                Label("Идёт запись", systemImage: "mic.fill").foregroundColor(.red)
-                Text("Вернитесь в предыдущее приложение (◀ в левом верхнем углу) — запись продолжится, а «Готово» на клавиатуре вставит текст.")
+                Label("Recording", systemImage: "mic.fill").foregroundColor(.red)
+                Text("Go back to the previous app (◀ in the top-left corner) — recording continues, and “Done” on the keyboard inserts the text.")
                     .font(.callout)
                 if !session.status.partial.isEmpty { Text(session.status.partial).foregroundColor(.secondary) }
                 HStack {
-                    Button("Отмена", role: .cancel) { session.cancel() }
+                    Button("Cancel", role: .cancel) { session.cancel() }
                     Spacer()
-                    Button("Готово") { session.stop() }.bold()
+                    Button("Done") { session.stop() }.bold()
                 }
                 .buttonStyle(.borderless)
             } else {
-                Label("Обрабатываю…", systemImage: "hourglass")
+                Label("Processing…", systemImage: "hourglass")
             }
         }
     }
@@ -99,67 +99,67 @@ struct SettingsView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onChange(of: apiKey) { AppSettings.apiKey = $0 }
-                Button("Проверить ключ") { Task { await checkKey() } }
+                Button("Check key") { Task { await checkKey() } }
                     .disabled(apiKey.isEmpty)
                 if let check { Text(check).font(.callout).foregroundColor(.secondary) }
             } header: {
-                Text("API-ключ Claude")
+                Text("Claude API key")
             } footer: {
-                Text("Хранится в связке ключей iPhone и используется только приложением. Ключ создаётся на platform.claude.com.")
+                Text("Stored in the iPhone keychain and used only by the app. Create a key at platform.claude.com.")
             }
 
-            Section("Модель") {
-                Picker("Модель", selection: $model) {
+            Section("Model") {
+                Picker("Model", selection: $model) {
                     ForEach(AppSettings.models, id: \.self) { Text($0) }
                 }
-                Picker("Усилие (effort)", selection: $effort) {
+                Picker("Effort", selection: $effort) {
                     ForEach(AppSettings.efforts, id: \.self) { Text($0) }
                 }
                 .disabled(model.hasPrefix("claude-haiku"))
             }
 
             Section {
-                Picker("Язык речи", selection: $speechLocale) {
+                Picker("Speech language", selection: $speechLocale) {
                     ForEach(AppSettings.speechLocales, id: \.0) { Text($0.1).tag($0.0) }
                 }
-                Picker("Держать микрофон", selection: $sessionMinutes) {
-                    Text("Не держать").tag(0)
-                    Text("1 мин").tag(1)
-                    Text("5 мин").tag(5)
-                    Text("15 мин").tag(15)
+                Picker("Keep microphone on", selection: $sessionMinutes) {
+                    Text("Off").tag(0)
+                    Text("1 min").tag(1)
+                    Text("5 min").tag(5)
+                    Text("15 min").tag(15)
                 }
-                Picker("Скриншот не старше", selection: $screenshotMaxAge) {
-                    Text("2 мин").tag(2)
-                    Text("10 мин").tag(10)
-                    Text("60 мин").tag(60)
+                Picker("Screenshot max age", selection: $screenshotMaxAge) {
+                    Text("2 min").tag(2)
+                    Text("10 min").tag(10)
+                    Text("60 min").tag(60)
                 }
             } header: {
-                Text("Диктовка")
+                Text("Dictation")
             } footer: {
-                Text("Пока микрофон «держится», следующая диктовка начинается прямо с клавиатуры, без перехода в приложение; в это время горит оранжевый индикатор микрофона. Скриншот — последний сделанный вами (боковая кнопка + громкость вверх).")
+                Text("While the microphone stays on, the next dictation starts right from the keyboard without switching to the app; the orange microphone indicator is lit meanwhile. The screenshot is the latest one you took (side button + volume up).")
             }
 
             Section {
                 TextEditor(text: $extra).frame(minHeight: 80)
             } header: {
-                Text("Дополнительные указания")
+                Text("Additional instructions")
             } footer: {
-                Text("Например: «пиши на ты», «без эмодзи», «подписывайся Рауф».")
+                Text("For example: “informal tone”, “no emoji”, “sign as Rauf”.")
             }
 
             ExperimentalSection()
 
-            Section("Разрешения") {
-                PermissionRow(title: "Микрофон", granted: VoiceSession.micAuthorized) {
+            Section("Permissions") {
+                PermissionRow(title: "Microphone", granted: VoiceSession.micAuthorized) {
                     if #available(iOS 17, *) { _ = await AVAudioApplication.requestRecordPermission() }
                     else { await withCheckedContinuation { c in AVAudioSession.sharedInstance().requestRecordPermission { _ in c.resume() } } }
                     permissionsTick += 1
                 }
-                PermissionRow(title: "Распознавание речи", granted: SFSpeechRecognizer.authorizationStatus() == .authorized) {
+                PermissionRow(title: "Speech recognition", granted: SFSpeechRecognizer.authorizationStatus() == .authorized) {
                     await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { _ in c.resume() } }
                     permissionsTick += 1
                 }
-                PermissionRow(title: "Фото (для скриншотов)", granted: ScreenshotProvider.isAuthorized) {
+                PermissionRow(title: "Photos (for screenshots)", granted: ScreenshotProvider.isAuthorized) {
                     _ = await ScreenshotProvider.requestAccess()
                     permissionsTick += 1
                 }
@@ -169,14 +169,14 @@ struct SettingsView: View {
                 permissionsTick += 1
             }
         }
-        .navigationTitle("Голосовой ввод")
+        .navigationTitle("Voice input")
     }
 
     private func checkKey() async {
-        check = "Проверяю…"
+        check = String(localized: "Checking…")
         do {
             let reply = try await ClaudeClient(apiKey: AppSettings.apiKey, model: model, effort: effort).ping()
-            check = "Работает: \(model) ответил «\(reply)»"
+            check = String(localized: "It works: \(model) replied “\(reply)”")
         } catch {
             check = error.localizedDescription
         }
@@ -197,45 +197,47 @@ struct ExperimentalSection: View {
     private var encoderInstalled: Bool { installed("NN/SwipeEncoder.mlmodelc") }
 
     private var missing: String {
-        let names = [modelInstalled ? nil : "контекстная модель", encoderInstalled ? nil : "нейросетевой декодер"].compactMap { $0 }
-        return names.isEmpty ? "" : "\n\nНе установлено в этой сборке: " + names.joined(separator: ", ") + "."
+        let names = [modelInstalled ? nil : String(localized: "context model"),
+                     encoderInstalled ? nil : String(localized: "neural decoder")].compactMap { $0 }
+        let missingNames = names.joined(separator: ", ")
+        return names.isEmpty ? "" : "\n\n" + String(localized: "Not installed in this build: \(missingNames).")
     }
 
     var body: some View {
         Section {
-            Toggle("Контекстная модель", isOn: $contextModel)
+            Toggle("Context model", isOn: $contextModel)
                 .disabled(!modelInstalled)
                 .onChange(of: contextModel) {
                     VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.contextModelKey)
                     VoiceBridge.settingsChanged()
                 }
-            Toggle("Учиться на исправлениях", isOn: $learn)
+            Toggle("Learn from corrections", isOn: $learn)
                 .onChange(of: learn) {
                     VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.personalSwipesKey)
                     VoiceBridge.settingsChanged()
                 }
-            Button("Забыть выученные свайпы", role: .destructive) {
+            Button("Forget learned swipes", role: .destructive) {
                 for id in ["ru", "en"] {
                     if let url = VoiceBridge.personalSwipesURL(language: id) { try? FileManager.default.removeItem(at: url) }
                 }
                 VoiceBridge.settingsChanged()
             }
-            Toggle("Нейросетевой декодер (RU)", isOn: $neuralDecoder)
+            Toggle("Neural decoder (RU)", isOn: $neuralDecoder)
                 .disabled(!encoderInstalled)
                 .onChange(of: neuralDecoder) {
                     VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.neuralDecoderKey)
                     VoiceBridge.settingsChanged()
                 }
         } header: {
-            Text("Экспериментально")
+            Text("Experimental")
         } footer: {
-            Text("«Учиться на исправлениях»: если вы удалили свайпнутое слово и набрали нужное буквами (или выбрали его в подсказках), клавиатура запомнит, как вы свайпаете это слово. Контекстная модель выбирает слово с учётом предыдущих слов; нейросетевой декодер лучше понимает неаккуратные свайпы. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе они отключаются сами до перезапуска клавиатуры." + missing)
+            Text("“Learn from corrections”: when you delete a swiped word and type the right one (or pick it from the suggestions), the keyboard remembers how you swipe that word. The context model picks words using the previous words; the neural decoder understands sloppy swipes better. If the keyboard becomes slow or disappears, turn them off. They also switch themselves off until the keyboard restarts when memory is low or they are too slow." + missing)
         }
     }
 }
 
 struct PermissionRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let granted: Bool
     let request: () async -> Void
 
@@ -246,7 +248,7 @@ struct PermissionRow: View {
             if granted {
                 Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
             } else {
-                Button("Разрешить") { Task { await request() } }
+                Button("Allow") { Task { await request() } }
             }
         }
     }

@@ -119,19 +119,20 @@ struct VoiceBar: View {
             switch model.voiceState {
             case .starting(let hint):
                 ProgressView().scaleEffect(0.7)
-                Text(hint ?? "Запуск записи…").font(.system(size: hint == nil ? 15 : 13))
+                Group { if let hint { Text(hint) } else { Text("Starting recording…", bundle: .module) } }
+                    .font(.system(size: hint == nil ? 15 : 13))
                     .lineLimit(2).foregroundColor(.secondary)
                 Spacer()
                 cancel
             case .recording(let partial):
                 Circle().fill(Color.red).frame(width: 10, height: 10)
-                Text(partial.isEmpty ? "Говорите…" : partial)
+                Group { if partial.isEmpty { Text("Speak…", bundle: .module) } else { Text(partial) } }
                     .lineLimit(1).truncationMode(.head)
                     .foregroundColor(partial.isEmpty ? .secondary : .primary)
                 Spacer(minLength: 4)
                 cancel
                 Button { model.onVoiceStop?() } label: {
-                    Text("Готово").bold()
+                    Text("Done", bundle: .module).bold()
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(Capsule().fill(Color.accentColor))
                         .foregroundColor(.white)
@@ -139,7 +140,7 @@ struct VoiceBar: View {
                 .buttonStyle(.plain)
             case .processing:
                 ProgressView().scaleEffect(0.7)
-                Text("Обрабатываю…").foregroundColor(.secondary)
+                Text("Processing…", bundle: .module).foregroundColor(.secondary)
                 Spacer()
                 cancel
             case .error(let message):

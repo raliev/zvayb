@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		148672F7A2909ABA93700660 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DF8F32FF842175D7A0B77187 /* Localizable.strings */; };
 		15C5158CBA76116BA0BFEEF3 /* ClaudeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */; };
 		1935708903B0663DA258ADAA /* SwipeKeyboardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */; };
 		21017D12C9C5BD7522661524 /* ScreenshotProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 745293CC8920EE4209CF148F /* ScreenshotProvider.swift */; };
@@ -14,6 +15,7 @@
 		56EF29D1F54EEFB7E2ABD349 /* SwipeKeyboardUI in Frameworks */ = {isa = PBXBuildFile; productRef = C783D7927045FF1B8D680DC2 /* SwipeKeyboardUI */; };
 		5C4EC69A2127BA5B37B81CFF /* SwipeKeyboardExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		620635E5F170AB94F872E9E8 /* NN in Resources */ = {isa = PBXBuildFile; fileRef = 646B496095C11C235AAB2A37 /* NN */; };
+		629983476FD3AF2B72D23BE4 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 391FAE979470DE876A45B2CB /* Localizable.strings */; };
 		67BEFF5A930E6BDDDBB3EA5A /* VoiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0005E3D61D7A0E75A69781A /* VoiceClient.swift */; };
 		945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */; };
 		9986FC305111B090AE0766A5 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */; };
@@ -25,6 +27,7 @@
 		D0DD5827A9F05CD8F41D20DE /* SwipeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 81CE291E90698DED9067B060 /* SwipeCore */; };
 		D8C45BD41E7E30801ED9EBA5 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */; };
 		D99A98AE4B0414FE1FD31631 /* VoiceBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 9FB74E2998D5B640128CCE79 /* VoiceBridge */; };
+		E7ACAF82BA63E2E9493A2319 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B6CDA704152E783F1B6D8937 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +57,7 @@
 /* Begin PBXFileReference section */
 		13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeKeyboardApp.swift; sourceTree = "<group>"; };
+		391FAE979470DE876A45B2CB /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
 		480EA4DC81896A447BFF7ED2 /* TuningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningView.swift; sourceTree = "<group>"; };
 		4FB0A7AB5F2C592B0804EC65 /* LM */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LM; sourceTree = SOURCE_ROOT; };
 		501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
@@ -67,6 +71,8 @@
 		8542F10CC64A6056C66B2B8D /* keyboard */ = {isa = PBXFileReference; lastKnownFileType = folder; name = keyboard; path = ..; sourceTree = SOURCE_ROOT; };
 		8EEA4335F3DC453F5F8E5038 /* Keyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Keyboard.entitlements; sourceTree = "<group>"; };
 		9521A4D80418FF6956940897 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B6CDA704152E783F1B6D8937 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		DF8F32FF842175D7A0B77187 /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
 		E0005E3D61D7A0E75A69781A /* VoiceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceClient.swift; sourceTree = "<group>"; };
 		FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SwipeKeyboardExt.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -110,6 +116,7 @@
 				7B9F6DEBD58B614A486CD0ED /* Info.plist */,
 				8EEA4335F3DC453F5F8E5038 /* Keyboard.entitlements */,
 				501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */,
+				DF8F32FF842175D7A0B77187 /* Localizable.strings */,
 				E0005E3D61D7A0E75A69781A /* VoiceClient.swift */,
 			);
 			path = Keyboard;
@@ -122,6 +129,8 @@
 				13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */,
 				5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */,
 				9521A4D80418FF6956940897 /* Info.plist */,
+				B6CDA704152E783F1B6D8937 /* InfoPlist.strings */,
+				391FAE979470DE876A45B2CB /* Localizable.strings */,
 				745293CC8920EE4209CF148F /* ScreenshotProvider.swift */,
 				1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */,
 				480EA4DC81896A447BFF7ED2 /* TuningView.swift */,
@@ -182,6 +191,7 @@
 			buildConfigurationList = 8C1A126E7E5626AFA14DFE8C /* Build configuration list for PBXNativeTarget "SwipeKeyboard" */;
 			buildPhases = (
 				29ED44DDEE2DD13877929FF4 /* Sources */,
+				538024E10FF3F762A9598DB9 /* Resources */,
 				F4B45612B58999749838D0A7 /* Frameworks */,
 				1B2F4A88618CFE9406F05420 /* Embed Foundation Extensions */,
 			);
@@ -225,6 +235,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ru,
 			);
 			mainGroup = 6E4823EFE557758A387250A2;
 			minimizedProjectReferenceProxies = 1;
@@ -243,11 +254,21 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		538024E10FF3F762A9598DB9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E7ACAF82BA63E2E9493A2319 /* InfoPlist.strings in Resources */,
+				629983476FD3AF2B72D23BE4 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8E314BE0A7C7160F131F87BA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				AE90AA2AA3B9E1B8A3A1816E /* LM in Resources */,
+				148672F7A2909ABA93700660 /* Localizable.strings in Resources */,
 				620635E5F170AB94F872E9E8 /* NN in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

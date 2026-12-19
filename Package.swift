@@ -5,6 +5,7 @@ import PackageDescription
 // iOS keyboard extension. Only SwipeDemoMac is macOS-specific.
 let package = Package(
     name: "SwipeKeyboard",
+    defaultLocalization: "en",
     platforms: [.macOS(.v13), .iOS(.v16)],
     products: [
         .library(name: "SwipeCore", targets: ["SwipeCore"]),
@@ -26,7 +27,7 @@ let package = Package(
         .target(name: "SwipeLM", dependencies: ["SwipeCore"]),
         // Keyboard <-> container app channel for voice input (iOS).
         .target(name: "VoiceBridge"),
-        .target(name: "SwipeKeyboardUI", dependencies: ["SwipeCore"]),
+        .target(name: "SwipeKeyboardUI", dependencies: ["SwipeCore"], resources: [.process("Resources")]),
         .executableTarget(name: "SwipeDemoMac", dependencies: ["SwipeCore", "SwipeKeyboardUI", "SwipeLM"]),
         .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore", "SwipeLM"]),
         .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore", "SwipeKeyboardUI"]),
