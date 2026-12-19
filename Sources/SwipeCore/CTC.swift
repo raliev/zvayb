@@ -145,7 +145,9 @@ public final class NeuralDecoder: SwipeDecoder, @unchecked Sendable {
         var known: [String: Bool] = [:]
         for c in baseCands { known[c.word] = c.isKnown }
         for hit in CTC.search(e, model: model, beam: params.beam) {
-            known[String(hit.codes.map { model.alphabet[$0] })] = true
+            // "почемуто" is how "почему-то" is swiped; take the real spellings.
+            let key = String(hit.codes.map { model.alphabet[$0] })
+            for w in model.variants[key] ?? [key] { known[w] = true }
         }
 
         var out: [SwipeCandidate] = []

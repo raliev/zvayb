@@ -21,7 +21,7 @@ let package = Package(
             .copy("Resources/ru_freq.bin"), .copy("Resources/ru_charlm.bin"),
             .copy("Resources/en_words.txt"), .copy("Resources/en_dawg.bin"),
             .copy("Resources/en_freq.bin"), .copy("Resources/en_charlm.bin"),
-            .copy("Resources/en_variants.txt"),
+            .copy("Resources/en_variants.txt"), .copy("Resources/ru_variants.txt"),
         ]),
         // Optional on-device context model (Core ML); model files are installed separately.
         .target(name: "SwipeLM", dependencies: ["SwipeCore"]),

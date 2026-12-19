@@ -3,8 +3,9 @@ Copyright (c) 2026 Rauf Aliev
 
 The MIT License covers the source code. The dictionary data in
 Sources/SwipeCore/Resources (*.bin, *.txt) is derived from OpenCorpora
-(CC BY-SA) and FrequencyWords (content CC BY-SA 4.0) and is distributed under
-those licenses. Datasets used to train the optional models keep their own
+(CC BY-SA), FrequencyWords (content CC BY-SA 4.0) and the Leipzig Wortschatz
+rus-ru_web-public_2019 word counts (CC BY) and is distributed under those
+licenses. Datasets used to train the optional models keep their own
 licenses.
 
 Model weights in iOS/LM (context model) and iOS/NN (swipe encoder) are

@@ -53,6 +53,9 @@ final class SwipeCoreTests: XCTestCase {
         engine.tap(KeyboardLayout.russian.keys.first { $0.kind == .symbol(".") }!)
         swipe("пока")
         XCTAssertEqual(buf.text, "Привет. Пока")
+        engine.tap(KeyboardLayout.numbers(for: .russian).keys.first { $0.kind == .symbol("-") }!)
+        swipe("как")
+        XCTAssertEqual(buf.text, "Привет. Пока-как")
     }
 
     func testSuggestionReplacesSwipedWordAndLogsChoice() {
@@ -122,6 +125,14 @@ final class BeamDecoderTests: XCTestCase {
 
     func testCommonWord() {
         XCTAssertEqual(Self.decoder.decode(path("привет"), limit: 3).first?.word, "привет")
+    }
+
+    func testHyphenatedWord() {
+        for w in ["почему-то", "все-таки", "кто-нибудь", "по-моему"] {
+            let res = Self.decoder.decode(path(w), limit: 3).map(\.word)
+            XCTAssertEqual(res.first, w)
+            XCTAssertFalse(res.contains(w.replacingOccurrences(of: "-", with: "")))
+        }
     }
 
     func testSpellsWithoutDictionary() {

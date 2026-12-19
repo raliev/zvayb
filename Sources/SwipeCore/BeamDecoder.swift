@@ -220,7 +220,8 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
                 let g = geometry[w] ?? c
                 out.append(SwipeCandidate(word: w, score: -c, distance: g, logFreq: g - c, isKnown: true))
             }
-            for (w, c) in free where known[w] == nil {
+            // A key like "почемуто" is offered by its real spellings, never as made up.
+            for (w, c) in free where known[w] == nil && d.model.variants[w] == nil {
                 let g = geometry[w] ?? c
                 out.append(SwipeCandidate(word: w, score: -c, distance: g, logFreq: g - c, isKnown: false))
             }

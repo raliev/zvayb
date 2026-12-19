@@ -161,7 +161,9 @@ public final class InputEngine {
         guard let best = candidates.first else { onChange?(); return }
 
         let ctx = context
-        let spaced = !(ctx.last.map { $0.isWhitespace || "([«\"„".contains($0) } ?? true)
+        // "почему-" + swipe "то": a hyphen joined to a word continues it.
+        let joined = ctx.hasSuffix("-") && ctx.dropLast().last?.isLetter == true
+        let spaced = !joined && !(ctx.last.map { $0.isWhitespace || "([«\"„".contains($0) } ?? true)
         // "Привет." + swipe: the automatic space starts a new sentence.
         let newSentence = spaced && ctx.last.map { ".!?".contains($0) } == true
         let casing: Casing = shift == .locked ? .upper : (shift == .once || newSentence ? .capitalized : .lower)

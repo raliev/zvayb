@@ -7,10 +7,10 @@
   <lang>_freq.bin      word frequencies (FrequencyWords, OpenSubtitles 2018)
   <lang>_charlm.bin    4-gram character model: "how Russian/English does this look",
                        used to rank prefixes and to spell words not in the dictionary
-  <lang>_variants.txt  en only: swiped key -> spellings ("dont" -> "don't")
+  <lang>_variants.txt  swiped key -> spellings: en "dont" -> "don't", ru "почемуто" -> "почему-то"
 
 Usage: pip install -r scripts/requirements.txt
-       scripts/build_model.py --lang ru [--freq ru_full.txt] [--forms oc_forms.txt]
+       scripts/build_model.py --lang ru [--freq ru_full.txt] [--forms oc_forms.txt] [--hyphen-freq words.txt]
        scripts/build_model.py --lang en [--freq en_full.txt]
 """
 import argparse, math, os, re, struct, sys, urllib.request
@@ -23,6 +23,12 @@ LANGS = {
 }
 ALPHABET = CODE = BOUNDARY = SYMBOLS = WORD = None   # set in main() for the chosen language
 FREQ_URL = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/{lang}/{lang}_full.txt"
+# The subtitle list splits "почему-то" into "почему" + "то", so hyphenated words
+# are counted in a Leipzig web corpus (CC-BY) instead, rescaled to subtitle counts.
+HYPHEN_URL = "https://downloads.wortschatz-leipzig.de/corpora/rus-ru_web-public_2019_1M.tar.gz"
+HYPHEN = re.compile(r"^[а-яё]+(-[а-яё]+)+$")
+# Productive hyphenated forms kept even when the corpus never saw them.
+PARTICLE = re.compile(r"^(кое-|кой-|по-)|-(то|либо|нибудь|ка|таки|де|с)$")
 
 # The subtitle tokenizer splits "don't" into "don" + "'t", so contractions are
 # listed by hand: swiped key -> spelling, plus a token whose count stands in for
@@ -72,11 +78,37 @@ def load_freq(path, lang):
 
 
 def load_forms(path):
+    """Plain and hyphenated OpenCorpora forms."""
     if path:
-        return {w for w in open(path, encoding="utf-8").read().split() if WORD.match(w)}
-    import pymorphy3
-    m = pymorphy3.MorphAnalyzer()
-    return {w.lower() for w, *_ in m.dictionary.iter_known_words() if WORD.match(w.lower())}
+        words = open(path, encoding="utf-8").read().split()
+    else:
+        import pymorphy3
+        m = pymorphy3.MorphAnalyzer()
+        words = (w.lower() for w, *_ in m.dictionary.iter_known_words())
+    words = set(words)
+    return {w for w in words if WORD.match(w)}, {w for w in words if HYPHEN.match(w)}
+
+
+def load_hyphen_freq(path):
+    """word -> count for a Leipzig corpus: its *-words.txt, or the .tar.gz holding it."""
+    if path and not path.endswith(".tar.gz"):
+        lines = open(path, encoding="utf-8")
+    else:
+        import io, tarfile, tempfile
+        if not path:
+            path = os.path.join(tempfile.gettempdir(), HYPHEN_URL.rsplit("/", 1)[1])
+            if not os.path.exists(path):
+                log("downloading", HYPHEN_URL); urllib.request.urlretrieve(HYPHEN_URL, path)
+        tar = tarfile.open(path)
+        member = next(m for m in tar.getmembers() if m.name.endswith("-words.txt"))
+        lines = io.TextIOWrapper(tar.extractfile(member), encoding="utf-8")
+    freq = {}
+    for line in lines:
+        p = line.rstrip("\n").split("\t")
+        if len(p) == 3 and p[2].isdigit():
+            w = p[1].lower()
+            freq[w] = freq.get(w, 0) + int(p[2])
+    return freq
 
 
 # ---------- DAWG (Daciuk et al. incremental construction over sorted input) ----------
@@ -177,6 +209,7 @@ def main():
     ap.add_argument("--lang", choices=LANGS, default="ru")
     ap.add_argument("--freq", help="local FrequencyWords <lang>_full.txt")
     ap.add_argument("--forms", help="ru: pre-dumped OpenCorpora forms, one per line")
+    ap.add_argument("--hyphen-freq", help="ru: Leipzig *-words.txt or corpus .tar.gz for hyphenated words")
     args = ap.parse_args()
     cfg = LANGS[args.lang]
     ALPHABET = cfg["alphabet"]
@@ -189,12 +222,32 @@ def main():
     log("loading frequencies"); freq = load_freq(args.freq, lang)
     variants = {}
     if lang == "ru":
-        log("loading OpenCorpora forms"); forms = load_forms(args.forms)
+        log("loading OpenCorpora forms"); forms, hyphenated = load_forms(args.forms)
         vocab = set(forms)
         vocab |= {w.replace("ё", "е") for w in forms if "ё" in w}      # most people type е
+        log("loading hyphenated word frequencies"); hfreq = load_hyphen_freq(args.hyphen_freq)
+        # Rescale corpus counts to the subtitle list by the median ratio over common words.
+        scale = float(np.median([freq[w] / c for w, c in hfreq.items() if c >= 1000 and freq.get(w, 0) >= 1000]))
+        # Most OpenCorpora hyphenated forms are rare compounds and names; a variant
+        # table of all 45k would cost the keyboard extension several MB of memory.
+        hyphenated = {w for w in hyphenated if hfreq.get(w, 0) >= 2 or PARTICLE.search(w)}
+        hyphenated |= {w for w, c in hfreq.items() if c >= 3 and HYPHEN.match(w)}
+        hyphenated |= {w.replace("ё", "е") for w in hyphenated if "ё" in w}
+        # Swiping can't type the hyphen: "почемуто" is how "почему-то" is swiped.
+        for w in sorted(hyphenated):
+            key = w.replace("-", "")
+            if key not in variants:
+                variants[key] = [key] if key in vocab else []
+            variants[key].insert(len(variants[key]) - (key in vocab), w)
+            if hfreq.get(w, 0) >= 2:
+                freq[w] = max(2, round(hfreq[w] * scale))
+        added = variants.keys() - vocab
+        vocab |= added
+        log(f"  {len(hyphenated)} hyphenated forms, corpus scale {scale:.1f}")
     else:
         forms = set()
         vocab = set()
+        added = set()
         form_freq = {}
         for key, form, ref, scale in EN_CONTRACTIONS:
             vocab.add(key)
@@ -238,12 +291,18 @@ def main():
                 f.write(key + "\t" + "\t".join(fs) + "\n")
 
     log("training character model")
-    lm = build_charlm((w, 1 + 0.5 * math.log1p(freq.get(w, 0))) for w in vocab)
+    # Keys like "почемуто" are not spellings; keep them out of the character model.
+    plain = (w for w in vocab if w not in added or w in extras)
+    lm = build_charlm((w, 1 + 0.5 * math.log1p(freq.get(w, 0))) for w in plain)
     with open(os.path.join(OUT, f"{lang}_charlm.bin"), "wb") as f:
         f.write(b"CHLM" + struct.pack("<I", SYMBOLS) + lm.tobytes())
 
     # Top words for tap completions.
-    top = sorted(((w, c) for w, c in freq.items() if w in vocab and WORD.match(w)), key=lambda x: -x[1])[:30000]
+    # Keys ("почемуто") are listed by their real spellings instead.
+    listed = {w for w in vocab if w not in variants or w in variants[w]}
+    listed |= {f for fs in variants.values() for f in fs if HYPHEN.match(f)}
+    top = sorted(((w, c) for w, c in freq.items() if w in listed and (WORD.match(w) or HYPHEN.match(w))),
+                 key=lambda x: -x[1])[:30000]
     with open(os.path.join(OUT, f"{lang}_words.txt"), "w", encoding="utf-8") as f:
         for w, c in top:
             f.write(f"{w}\t{c}\n")
