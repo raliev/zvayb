@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A55E75CA7A10AC0000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A55E75CA7A10AC0000000002 /* Assets.xcassets */; };
 		148672F7A2909ABA93700660 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DF8F32FF842175D7A0B77187 /* Localizable.strings */; };
 		15C5158CBA76116BA0BFEEF3 /* ClaudeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */; };
 		1935708903B0663DA258ADAA /* SwipeKeyboardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */; };
@@ -55,6 +56,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A55E75CA7A10AC0000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		1444DD3C1135C765B5F58B57 /* SwipeKeyboardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeKeyboardApp.swift; sourceTree = "<group>"; };
 		391FAE979470DE876A45B2CB /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -126,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				7FC0F278A3877DB72EE06642 /* App.entitlements */,
+				A55E75CA7A10AC0000000002 /* Assets.xcassets */,
 				13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */,
 				5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */,
 				9521A4D80418FF6956940897 /* Info.plist */,
@@ -259,6 +262,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E7ACAF82BA63E2E9493A2319 /* InfoPlist.strings in Resources */,
+				A55E75CA7A10AC0000000001 /* Assets.xcassets in Resources */,
 				629983476FD3AF2B72D23BE4 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
