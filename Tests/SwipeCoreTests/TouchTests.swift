@@ -69,11 +69,23 @@ final class TouchTests: XCTestCase {
         buf.insertText("привет мир")
         let space = key { if case .space = $0 { return true }; return false }
         model.touchBegan(id: 1, at: space)
-        model.touchMoved(id: 1, to: Pt(space.x - 0.5, space.y))
-        model.touchMoved(id: 1, to: Pt(space.x - 1.4, space.y))
-        model.touchEnded(id: 1, at: Pt(space.x - 1.4, space.y))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))   // hold first
+        model.touchMoved(id: 1, to: Pt(space.x - 0.5, space.y))    // enters cursor mode here
+        model.touchMoved(id: 1, to: Pt(space.x - 1.9, space.y))    // 1.4 more = 3 steps
+        model.touchEnded(id: 1, at: Pt(space.x - 1.9, space.y))
         XCTAssertEqual(buf.cursor, "привет мир".count - 3)
         XCTAssertEqual(buf.text, "привет мир")   // no space inserted
+    }
+
+    func testSloppySpaceTapInsertsSpace() {
+        buf.insertText("привет")
+        let space = key { if case .space = $0 { return true }; return false }
+        model.touchBegan(id: 1, at: space)
+        model.touchMoved(id: 1, to: Pt(space.x + 0.5, space.y))
+        model.touchMoved(id: 1, to: Pt(space.x + 0.9, space.y + 0.1))
+        model.touchEnded(id: 1, at: Pt(space.x + 0.9, space.y + 0.1))
+        XCTAssertEqual(buf.text, "привет ")
+        XCTAssertEqual(buf.cursor, buf.text.count)
     }
 
     func testLongPressAlternates() {

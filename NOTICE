@@ -6,3 +6,10 @@ Sources/SwipeCore/Resources (*.bin, *.txt) is derived from OpenCorpora
 (CC BY-SA) and FrequencyWords (content CC BY-SA 4.0) and is distributed under
 those licenses. Datasets used to train the optional models keep their own
 licenses.
+
+Model weights in iOS/LM (context model) and iOS/NN (swipe encoder) are
+included for convenience. They were trained on: OpenSubtitles 2018
+monolingual corpora (OPUS), Leipzig Wortschatz news and Wikipedia corpora
+(context model), and the Yandex Cup 2023 NeuroSwipe dataset (swipe encoder).
+Those sources keep their own terms; the weights are provided for personal and
+research use, without any claim beyond what those terms allow.

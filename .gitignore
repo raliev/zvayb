@@ -5,16 +5,11 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 __pycache__/
-# Context model: exported locally until a trained model is published
 iOS/build/
 scripts/lm/ckpt/
 scripts/lm/tokenizer.json
 scripts/lm/data/
 scripts/swipe_nn/nn_data/
 scripts/swipe_nn/nn_ckpt/
-iOS/LM/*
-!iOS/LM/.gitkeep
-iOS/NN/*
-!iOS/NN/.gitkeep
 scripts/swipe_nn/overnight_report.txt
 scripts/swipe_nn/overnight_nohup.log

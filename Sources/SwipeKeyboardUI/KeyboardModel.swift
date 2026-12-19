@@ -119,6 +119,7 @@ public final class KeyboardModel: ObservableObject {
         var points: [Pt]
         let key: Key
         var mode: TouchMode
+        var began = Date()
         var cursorX: Float = 0
         /// A finger that may still become a tap.
         var isActiveTap: Bool { if case .pending = mode { return true }; return false }
@@ -131,6 +132,10 @@ public final class KeyboardModel: ObservableObject {
     private let swipeStart: Float = 0.75
     /// Horizontal travel on the space bar that starts cursor movement, and per-character step.
     private let cursorStart: Float = 0.4
+    /// The space bar must be held this long before sliding moves the cursor,
+    /// so a sloppy tap on space doesn't; a wide deliberate slide works at once.
+    private let cursorHold: TimeInterval = 0.3
+    private let cursorFlick: Float = 1.5
     private let cursorStep: Float = 0.45
     private let longPressDelay = 0.45
 
@@ -174,9 +179,11 @@ public final class KeyboardModel: ObservableObject {
         let start = t.points[0]
         switch t.mode {
         case .pending:
-            if isSpace(t.key), abs(p.x - start.x) >= cursorStart {
+            let dx = abs(p.x - start.x)
+            let held = Date().timeIntervalSince(t.began) >= cursorHold
+            if isSpace(t.key), (held && dx >= cursorStart) || dx >= cursorFlick {
                 t.mode = .cursor
-                t.cursorX = start.x
+                t.cursorX = p.x   // count from here: the slack before entering doesn't move the cursor
                 cursorMode = true
             } else if page == .letters, t.key.isLetter, p.dist(start) >= swipeStart,
                       !touches.contains(where: { $0.key != id && $0.value.isActiveTap }) {
