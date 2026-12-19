@@ -15,6 +15,15 @@ public enum VoiceBridge {
     public static var sharedDefaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
     /// Experimental context model on/off.
     public static let contextModelKey = "experimentalContextModel"
+    /// Experimental neural swipe decoder on/off.
+    public static let neuralDecoderKey = "experimentalNeuralDecoder"
+    /// Learning from corrections on/off (default on).
+    public static let personalSwipesKey = "learnFromCorrections"
+
+    /// Remembered corrected swipes per language, shared so the app can clear them.
+    public static func personalSwipesURL(language: String) -> URL? {
+        container?.appendingPathComponent("personal_\(language).json")
+    }
     /// Swipe journal on/off (default on) and how many swipes it keeps.
     public static let swipeLogKey = "swipeLogEnabled"
     public static let swipeLogLimitKey = "swipeLogLimit"

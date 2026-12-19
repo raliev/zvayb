@@ -71,7 +71,7 @@ let language: Language = opt("--lang") == "en" ? .english : .russian
 let lexicon = try Lexicon.bundled(language)
 print("lexicon: \(lexicon.entries.count) words, loaded in \(String(format: "%.2f", Date().timeIntervalSince(t0)))s")
 
-let decoder: SwipeDecoder
+var decoder: SwipeDecoder
 if opt("--decoder") == "geo" {
     var params = GeometricDecoder.Params()
     if let s = opt("--sigma").flatMap(Float.init) { params.sigma = s }
@@ -107,6 +107,30 @@ if opt("--decoder") == "geo" {
         decoder = HybridDecoder(beam: beam, templates: GeometricDecoder(lexicon: lexicon), params: hp)
         print("decoder: hybrid (beam + template rescue)")
     }
+}
+
+if let dir = opt("--nn") {
+    // Neural encoder layered on top of the classic decoder.
+    let encoder = try SwipeEncoderModel(directory: URL(fileURLWithPath: dir))
+    var np = NeuralDecoder.Params()
+    if let v = opt("--ctc-weight").flatMap(Float.init) { np.ctcWeight = v }
+    if let v = opt("--nn-prior").flatMap(Float.init) { np.priorWeight = v }
+    if let v = opt("--nn-geo").flatMap(Float.init) { np.geometryWeight = v }
+    let beamForGeometry = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout)
+    decoder = NeuralDecoder(base: decoder, beamDecoder: beamForGeometry, encoder: encoder, params: np)
+    print("decoder: neural (encoder + dictionary CTC search) over the above")
+}
+
+// Personal swipe memory learned from labelled swipes in a file (simulates corrections).
+var personal: PersonalSwipes?
+if let path = opt("--learn-from") {
+    let store = PersonalSwipes(url: nil)
+    if let b = opt("--personal-bonus").flatMap(Float.init) { store.maxBonus = b }
+    for line in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n") {
+        if let s = try? JSONDecoder().decode(SwipeSample.self, from: Data(line.utf8)) { store.add(word: s.word, points: s.points) }
+    }
+    personal = store
+    print("personal memory: \(store.count) swipes")
 }
 
 let contextLM: ContextLM? = try opt("--lm").map { try ContextLM(directory: URL(fileURLWithPath: $0)) }
@@ -227,7 +251,8 @@ var top1 = 0, top3 = 0, missing = 0
 var errors: [String: Int] = [:]
 let start = Date()
 for c in cases {
-    let res = decoder.decode(c.points, limit: 5).map(\.word)
+    let res = (personal.map { $0.apply(decoder.decode(c.points, limit: 16), points: c.points) }
+               ?? decoder.decode(c.points, limit: 5)).prefix(5).map(\.word)
     // е/ё are not distinguished (datasets such as Yandex Cup write е everywhere).
     let yo: (String) -> String = { $0.lowercased().replacingOccurrences(of: "ё", with: "е") }
     let target = yo(c.word), got = res.map(yo)
@@ -235,6 +260,12 @@ for c in cases {
     if got.prefix(3).contains(target) { top3 += 1 }
     if !lexicon.contains(c.word) { missing += 1 }
     if args.contains("--verbose") { print(c.word, "→", res.prefix(3).joined(separator: ", ")) }
+    if args.contains("--debug") {
+        for cand in decoder.decode(c.points, limit: 30) where cand.word == "плыть" || cand.word == c.word || cand.word == "алфавит" {
+            print(String(format: "    %-14@ score %7.2f  cost %7.2f  lang %7.2f  %@", cand.word as NSString, cand.score,
+                         cand.distance, cand.logFreq, cand.isKnown ? "" : "(собрано)"))
+        }
+    }
 }
 let elapsed = Date().timeIntervalSince(start)
 let n = Double(max(cases.count, 1))

@@ -13,6 +13,7 @@
 		4E0AC06A8FD38222A28E05AE /* SwipeCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5F27C467747543E2200F5C6 /* SwipeCore */; };
 		56EF29D1F54EEFB7E2ABD349 /* SwipeKeyboardUI in Frameworks */ = {isa = PBXBuildFile; productRef = C783D7927045FF1B8D680DC2 /* SwipeKeyboardUI */; };
 		5C4EC69A2127BA5B37B81CFF /* SwipeKeyboardExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE494093E36306BF26FF96C9 /* SwipeKeyboardExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		620635E5F170AB94F872E9E8 /* NN in Resources */ = {isa = PBXBuildFile; fileRef = 646B496095C11C235AAB2A37 /* NN */; };
 		67BEFF5A930E6BDDDBB3EA5A /* VoiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0005E3D61D7A0E75A69781A /* VoiceClient.swift */; };
 		945B912231CAA0C0E0753F7B /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */; };
 		9986FC305111B090AE0766A5 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13585BAD6F02EBA7DDD29A1B /* AppSettings.swift */; };
@@ -57,6 +58,7 @@
 		4FB0A7AB5F2C592B0804EC65 /* LM */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LM; sourceTree = SOURCE_ROOT; };
 		501098E7856BA4F4EB9CA48F /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
 		5446CC4F4BAF8F1B631E1C34 /* ClaudeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeClient.swift; sourceTree = "<group>"; };
+		646B496095C11C235AAB2A37 /* NN */ = {isa = PBXFileReference; lastKnownFileType = folder; path = NN; sourceTree = SOURCE_ROOT; };
 		745293CC8920EE4209CF148F /* ScreenshotProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotProvider.swift; sourceTree = "<group>"; };
 		776087780A3B36EF6CA5EF3B /* SwipeKeyboard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwipeKeyboard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		79B8A9B954A126ADB5D0DE21 /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
@@ -132,6 +134,7 @@
 			isa = PBXGroup;
 			children = (
 				4FB0A7AB5F2C592B0804EC65 /* LM */,
+				646B496095C11C235AAB2A37 /* NN */,
 				43DFB67EBE732AA46FA7444D /* App */,
 				3B990E0E7043F8CA912F69C2 /* Keyboard */,
 				15EC04AD0F22FD52574931B9 /* Packages */,
@@ -245,6 +248,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AE90AA2AA3B9E1B8A3A1816E /* LM in Resources */,
+				620635E5F170AB94F872E9E8 /* NN in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

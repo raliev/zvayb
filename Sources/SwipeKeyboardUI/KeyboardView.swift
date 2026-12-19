@@ -26,20 +26,23 @@ public struct KeyboardView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(model.layout.keys) { key in
                         KeyCap(key: key, shift: model.shift, scheme: scheme)
+                            .opacity(model.cursorMode ? 0.35 : 1)   // space-bar trackpad, like iOS
                             .frame(width: CGFloat(key.frame.w) * scale, height: CGFloat(key.frame.h) * scale)
                             .offset(x: CGFloat(key.frame.x) * scale, y: CGFloat(key.frame.y) * scale)
                     }
                     Trail(points: model.trail, scale: scale)
+                    if let lp = model.longPress, let key = model.layout.keys.first(where: { $0.id == lp.keyID }) {
+                        // Long-press alternate, shown above the key.
+                        Text(lp.text)
+                            .font(.system(size: 26))
+                            .frame(width: max(CGFloat(key.frame.w) * scale, 44), height: CGFloat(key.frame.h) * scale * 0.9)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Palette.key(scheme)).shadow(radius: 2))
+                            .offset(x: CGFloat(key.frame.x) * scale, y: CGFloat(key.frame.y - key.frame.h) * scale)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(width: geo.size.width, height: CGFloat(model.layout.height) * scale, alignment: .topLeading)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .onChanged { v in
-                            model.touchMoved(Pt(Float(v.location.x / scale), Float(v.location.y / scale)))
-                        }
-                        .onEnded { _ in model.touchEnded() }
-                )
+                .overlay(TouchSurface(model: model, scale: scale))
             }
         }
         .background(Palette.background(scheme))

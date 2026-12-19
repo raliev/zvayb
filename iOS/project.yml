@@ -59,6 +59,11 @@ targets:
         type: folder
         optional: true
         buildPhase: resources
+      # Neural swipe encoder from scripts/swipe_nn/export_coreml.py.
+      - path: NN
+        type: folder
+        optional: true
+        buildPhase: resources
     dependencies:
       - package: SwipeKeyboardPkg
         product: SwipeCore

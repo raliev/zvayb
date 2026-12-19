@@ -6,6 +6,8 @@ public protocol TextOutput: AnyObject {
     var documentContextBeforeInput: String? { get }
     func insertText(_ text: String)
     func deleteBackward()
+    /// Moves the cursor by characters (negative = left).
+    func adjustTextPosition(byCharacterOffset offset: Int)
 }
 
 /// A finished swipe and what became of it, for offline tuning and training.
@@ -62,6 +64,11 @@ public final class InputEngine {
     public var onChange: (() -> Void)?
     /// Every swipe once its fate is known (kept, deleted or edited).
     public var onSwipeCommitted: ((SwipeSample) -> Void)?
+    /// A swipe and the word the user actually meant: a lower suggestion was
+    /// picked, or the swiped word was deleted and the word typed by taps.
+    public var onSwipeCorrected: ((_ points: [Pt], _ word: String) -> Void)?
+    /// Swipe deleted with backspace; letters typed afterwards may name the intended word.
+    private var correction: (points: [Pt], typed: String)?
     /// Language id recorded in swipe samples.
     public var languageID = ""
 
@@ -100,22 +107,18 @@ public final class InputEngine {
     public func tap(_ key: Key) {
         switch key.kind {
         case .letter(let c):
-            commitPending()
-            output.insertText(shift == .off ? String(c) : String(c).uppercased())
-            if shift == .once { shift = .off }
-            updateCompletions()
+            typeLetter(c)
         case .symbol(let c):
-            commitPending()
-            output.insertText(String(c))
-            clearSuggestions()
-            updateAutoShift()
+            insertSymbol(c)
         case .space:
             commitPending()
+            finishCorrection()
             output.insertText(" ")
             clearSuggestions()
             updateAutoShift()
         case .enter:
             commitPending()
+            finishCorrection()
             output.insertText("\n")
             clearSuggestions()
             updateAutoShift()
@@ -139,10 +142,12 @@ public final class InputEngine {
             for _ in 0..<p.inserted.count { output.deleteBackward() }
             pending = nil
             report(p, .deleted)
+            correction = (p.points, "")
             clearSuggestions()
         } else {
             commitPending()
             output.deleteBackward()
+            if let c = correction { correction = c.typed.isEmpty ? nil : (c.points, String(c.typed.dropLast())) }
             updateCompletions()
         }
         updateAutoShift()
@@ -152,6 +157,7 @@ public final class InputEngine {
 
     public func swipe(points: [Pt], candidates: [SwipeCandidate]) {
         commitPending()
+        correction = nil
         guard let best = candidates.first else { onChange?(); return }
 
         let ctx = context
@@ -193,6 +199,49 @@ public final class InputEngine {
         onChange?()
     }
 
+    /// Types a letter, applying shift (also used for long-press alternates like "ё").
+    public func typeLetter(_ c: Character) {
+        commitPending()
+        if let corr = correction { correction = (corr.points, corr.typed + String(c).lowercased()) }
+        output.insertText(shift == .off ? String(c) : String(c).uppercased())
+        if shift == .once { shift = .off }
+        updateCompletions()
+        onChange?()
+    }
+
+    /// Inserts a character as typed (also used for long-press alternates like "—", "«").
+    public func insertSymbol(_ c: Character) {
+        commitPending()
+        finishCorrection()
+        output.insertText(String(c))
+        clearSuggestions()
+        updateAutoShift()
+        onChange?()
+    }
+
+    private func finishCorrection() {
+        if let c = correction, c.typed.count >= 2 { onSwipeCorrected?(c.points, c.typed) }
+        correction = nil
+    }
+
+    /// Sets the shift state directly, e.g. for shift held together with a letter.
+    public func setShift(_ s: Shift) {
+        guard shift != s else { return }
+        shift = s
+        onChange?()
+    }
+
+    /// Moves the cursor (space-bar trackpad). Ends any pending swipe first.
+    public func moveCursor(by offset: Int) {
+        guard offset != 0 else { return }
+        commitPending()
+        correction = nil
+        output.adjustTextPosition(byCharacterOffset: offset)
+        clearSuggestions()
+        updateAutoShift()
+        onChange?()
+    }
+
     /// Inserts a ready phrase (e.g. from voice input), separated from the
     /// preceding word by a space.
     public func insertPhrase(_ text: String) {
@@ -216,6 +265,7 @@ public final class InputEngine {
         let word = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
         onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates, outcome: outcome,
                                       chosen: p.chosen, language: languageID, context: p.context, date: p.date))
+        if outcome == .kept, p.chosen > 0 { onSwipeCorrected?(p.points, word) }
     }
 
     // MARK: Helpers

@@ -186,11 +186,19 @@ struct SettingsView: View {
 /// Experimental features the keyboard reads from the shared App Group settings.
 struct ExperimentalSection: View {
     @State private var contextModel = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.contextModelKey) ?? false
+    @State private var neuralDecoder = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.neuralDecoderKey) ?? false
+    @State private var learn = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.personalSwipesKey) as? Bool ?? true
 
-    private var modelInstalled: Bool {
+    private func installed(_ path: String) -> Bool {
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
-        return FileManager.default.fileExists(
-            atPath: plugins.appendingPathComponent("SwipeKeyboardExt.appex/LM/ContextLM.mlmodelc").path)
+        return FileManager.default.fileExists(atPath: plugins.appendingPathComponent("SwipeKeyboardExt.appex/\(path)").path)
+    }
+    private var modelInstalled: Bool { installed("LM/ContextLM.mlmodelc") }
+    private var encoderInstalled: Bool { installed("NN/SwipeEncoder.mlmodelc") }
+
+    private var missing: String {
+        let names = [modelInstalled ? nil : "контекстная модель", encoderInstalled ? nil : "нейросетевой декодер"].compactMap { $0 }
+        return names.isEmpty ? "" : "\n\nНе установлено в этой сборке: " + names.joined(separator: ", ") + "."
     }
 
     var body: some View {
@@ -201,12 +209,27 @@ struct ExperimentalSection: View {
                     VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.contextModelKey)
                     VoiceBridge.settingsChanged()
                 }
+            Toggle("Учиться на исправлениях", isOn: $learn)
+                .onChange(of: learn) {
+                    VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.personalSwipesKey)
+                    VoiceBridge.settingsChanged()
+                }
+            Button("Забыть выученные свайпы", role: .destructive) {
+                for id in ["ru", "en"] {
+                    if let url = VoiceBridge.personalSwipesURL(language: id) { try? FileManager.default.removeItem(at: url) }
+                }
+                VoiceBridge.settingsChanged()
+            }
+            Toggle("Нейросетевой декодер (RU)", isOn: $neuralDecoder)
+                .disabled(!encoderInstalled)
+                .onChange(of: neuralDecoder) {
+                    VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.neuralDecoderKey)
+                    VoiceBridge.settingsChanged()
+                }
         } header: {
             Text("Экспериментально")
         } footer: {
-            Text(modelInstalled
-                 ? "Выбирает слово после свайпа с учётом предыдущих слов. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе она отключается сама до перезапуска клавиатуры."
-                 : "Модель не установлена в этой сборке.")
+            Text("«Учиться на исправлениях»: если вы удалили свайпнутое слово и набрали нужное буквами (или выбрали его в подсказках), клавиатура запомнит, как вы свайпаете это слово. Контекстная модель выбирает слово с учётом предыдущих слов; нейросетевой декодер лучше понимает неаккуратные свайпы. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе они отключаются сами до перезапуска клавиатуры." + missing)
         }
     }
 }

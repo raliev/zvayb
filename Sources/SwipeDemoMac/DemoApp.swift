@@ -7,10 +7,17 @@ import SwipeLM
 /// Stands in for the iOS text field (UITextDocumentProxy): the keyboard can
 /// only insert, delete backwards and read the text before the cursor.
 final class TextBuffer: ObservableObject, TextOutput {
-    @Published var text = ""
-    var documentContextBeforeInput: String? { text }
-    func insertText(_ s: String) { text += s }
-    func deleteBackward() { if !text.isEmpty { text.removeLast() } }
+    @Published var text = "" { didSet { cursor = min(cursor, text.count) } }
+    /// Cursor position in characters.
+    @Published var cursor = 0
+    private var index: String.Index { text.index(text.startIndex, offsetBy: cursor) }
+    var documentContextBeforeInput: String? { String(text[..<index]) }
+    func insertText(_ s: String) { text.insert(contentsOf: s, at: index); cursor += s.count }
+    func deleteBackward() {
+        guard cursor > 0 else { return }
+        text.remove(at: text.index(before: index)); cursor -= 1
+    }
+    func adjustTextPosition(byCharacterOffset offset: Int) { cursor = max(0, min(text.count, cursor + offset)) }
 }
 
 /// Appends each committed swipe to a JSONL file for `swipe-eval --log`.
@@ -49,6 +56,7 @@ final class AppState {
         contextLM = FileManager.default.fileExists(atPath: lmDir.appendingPathComponent("ContextLM.mlmodelc").path)
             ? try? ContextLM(directory: lmDir) : nil
         model.contextScorer = contextLM
+        model.personalSwipes = ["ru": PersonalSwipes(url: nil), "en": PersonalSwipes(url: nil)]   // in memory
         model.engine.onSwipeCommitted = { [log] in log.append($0) }
     }
 }
@@ -83,7 +91,7 @@ struct DemoView: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 0) {
                 ScrollView {
-                    Text(buffer.text.isEmpty ? "Свайпайте мышью или трекпадом по клавиатуре…" : buffer.text + "▏")
+                    Text(buffer.text.isEmpty ? "Свайпайте мышью или трекпадом по клавиатуре…" : { var t = buffer.text; t.insert("▏", at: t.index(t.startIndex, offsetBy: buffer.cursor)); return t }())
                         .font(.system(size: 20))
                         .foregroundColor(buffer.text.isEmpty ? .secondary : .primary)
                         .frame(maxWidth: .infinity, alignment: .topLeading)

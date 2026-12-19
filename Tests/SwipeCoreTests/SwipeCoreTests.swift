@@ -6,6 +6,7 @@ final class Buffer: TextOutput {
     var documentContextBeforeInput: String? { text }
     func insertText(_ s: String) { text += s }
     func deleteBackward() { if !text.isEmpty { text.removeLast() } }
+    func adjustTextPosition(byCharacterOffset offset: Int) {}
 }
 
 final class SwipeCoreTests: XCTestCase {
@@ -176,5 +177,30 @@ final class GeometryAlignmentTests: XCTestCase {
         }
         XCTAssertEqual(d.geometry(pts, word: "привет")!, d.decode(pts, limit: 1)[0].distance, accuracy: 1e-3)
         XCTAssertNil(d.geometry(pts, word: "ъ"))
+    }
+}
+
+final class CTCTests: XCTestCase {
+    /// Emissions that spell `word` frame by frame (each letter twice, blanks between).
+    func emissions(_ word: String, model: MorphModel) -> CTCEmissions {
+        let K = model.alphabet.count + 1
+        var frames: [[Float]] = []
+        func frame(_ k: Int) -> [Float] { (0..<K).map { $0 == k ? logf(0.9) : logf(0.1 / Float(K - 1)) } }
+        for c in word { let k = model.code(c)!; frames += [frame(k), frame(k), frame(K - 1)] }
+        return CTCEmissions(frames: frames.count, outputs: K, logProbs: frames.flatMap { $0 })
+    }
+
+    func testForwardPrefersSpelledWord() throws {
+        let m = try MorphModel.bundledRussian()
+        let e = emissions("класс", model: m)
+        let good = CTC.logProb(e, codes: "класс".map { m.code($0)! })
+        let bad = CTC.logProb(e, codes: "клас".map { m.code($0)! })
+        XCTAssertGreaterThan(good, bad)
+    }
+
+    func testDictionarySearchFindsWord() throws {
+        let m = try MorphModel.bundledRussian()
+        let hits = CTC.search(emissions("привет", model: m), model: m)
+        XCTAssertEqual(hits.first.map { String($0.codes.map { m.alphabet[$0] }) }, "привет")
     }
 }

@@ -13,6 +13,7 @@ final class KeyboardViewController: UIInputViewController {
     /// language packs across controller instances instead of re-loading them.
     private static var packs: [LanguagePack]?
     private static var contextLM: ContextLM?
+    private static var encoder: SwipeEncoderModel?
     /// Set after a memory warning: stay on the plain decoder until the extension restarts.
     private static var contextModelBlocked = false
 
@@ -65,17 +66,21 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        if Self.contextLM != nil {
-            VoiceBridge.log("kbd", "memory warning: unloading context model")
+        if Self.contextLM != nil || Self.encoder != nil {
+            VoiceBridge.log("kbd", "memory warning: unloading experimental models")
             model?.contextScorer = nil
+            model?.decoderOverrides = [:]
             Self.contextLM = nil
+            Self.encoder = nil
             Self.contextModelBlocked = true
         }
     }
 
-    /// Loads or drops the experimental context model according to the app's setting.
+    /// Loads or drops the experimental context model and neural decoder per the app's settings.
     private func updateContextModel() {
         guard let model else { return }
+        updateNeuralDecoder(model)
+        updatePersonalSwipes(model)
         let enabled = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.contextModelKey) == true
             && !Self.contextModelBlocked
         guard enabled else {
@@ -140,6 +145,47 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func updatePersonalSwipes(_ model: KeyboardModel) {
+        let enabled = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.personalSwipesKey) as? Bool ?? true
+        guard enabled else { model.personalSwipes = [:]; return }
+        // Reload from disk each time: the app may have cleared the memory.
+        var stores: [String: PersonalSwipes] = [:]
+        for pack in model.packs {
+            stores[pack.language.id] = PersonalSwipes(url: VoiceBridge.personalSwipesURL(language: pack.language.id))
+        }
+        model.personalSwipes = stores
+    }
+
+    private func updateNeuralDecoder(_ model: KeyboardModel) {
+        let enabled = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.neuralDecoderKey) == true
+            && !Self.contextModelBlocked
+        guard enabled, let ru = model.packs.first(where: { $0.language == .russian }) else {
+            model.decoderOverrides = [:]
+            Self.encoder = nil
+            return
+        }
+        let install = { (encoder: SwipeEncoderModel) in
+            let beam = (ru.decoder as? HybridDecoder)?.beam ?? (ru.decoder as? BeamDecoder)
+            guard let beam else { return }
+            model.decoderOverrides = ["ru": NeuralDecoder(base: ru.decoder, beamDecoder: beam, encoder: encoder)]
+        }
+        if let e = Self.encoder { install(e); return }
+        guard let dir = SwipeEncoderModel.locate(in: Bundle(for: Self.self)) else {
+            VoiceBridge.log("kbd", "neural decoder enabled but not installed")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            let t = Date()
+            let e = try? SwipeEncoderModel(directory: dir)
+            let ms = Int(Date().timeIntervalSince(t) * 1000)
+            DispatchQueue.main.async {
+                VoiceBridge.log("kbd", e == nil ? "neural decoder failed to load" : "neural decoder loaded in \(ms) ms")
+                Self.encoder = e
+                if let e { install(e) }
+            }
+        }
+    }
+
     override func textDidChange(_ textInput: UITextInput?) {
         model?.refresh()
     }
@@ -153,4 +199,5 @@ private final class ProxyOutput: TextOutput {
     var documentContextBeforeInput: String? { proxy?.documentContextBeforeInput }
     func insertText(_ text: String) { proxy?.insertText(text) }
     func deleteBackward() { proxy?.deleteBackward() }
+    func adjustTextPosition(byCharacterOffset offset: Int) { proxy?.adjustTextPosition(byCharacterOffset: offset) }
 }

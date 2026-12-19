@@ -29,6 +29,6 @@ let package = Package(
         .target(name: "SwipeKeyboardUI", dependencies: ["SwipeCore"]),
         .executableTarget(name: "SwipeDemoMac", dependencies: ["SwipeCore", "SwipeKeyboardUI", "SwipeLM"]),
         .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore", "SwipeLM"]),
-        .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore"]),
+        .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore", "SwipeKeyboardUI"]),
     ]
 )
