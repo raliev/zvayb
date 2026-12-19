@@ -159,7 +159,7 @@ Sources/
 iOS/
   App/               container app: settings, voice session, Claude client
   Keyboard/          keyboard extension entry point
-  LM/, NN/           exported Core ML models (not committed; see scripts)
+  LM/, NN/           trained Core ML models bundled into the keyboard (context model, swipe encoder)
   project.yml        XcodeGen spec
 scripts/
   build_model.py     dictionaries, frequencies, character models (ru, en)
@@ -200,8 +200,10 @@ Claude).
 | `iOS/LM/ContextLM.mlmodelc` | `scripts/lm` | OpenSubtitles 2018 (OPUS), Leipzig Wortschatz news and Wikipedia |
 | `iOS/NN/SwipeEncoder.mlmodelc` | `scripts/swipe_nn` | Yandex Cup 2023 NeuroSwipe |
 
-The dictionaries ship in the repository. The two Core ML models do not; train
-and export them with the scripts. A GPU helps, but the swipe encoder also
+The dictionaries and both trained Core ML models ship in the repository, so a
+plain checkout builds with every feature. The context model was trained on an
+RTX 5090 (10M parameters, 59k steps); the swipe encoder overnight on an M3 Max
+(115k steps, ~6M swipes). To retrain, use the scripts; the swipe encoder also
 trains overnight on an Apple Silicon Mac (`scripts/swipe_nn/overnight.sh`).
 
 Evaluate with real data:
@@ -226,4 +228,6 @@ device until you export it.
 The code is released under the [MIT License](LICENSE). The dictionary data in
 `Sources/SwipeCore/Resources` derive from OpenCorpora (CC BY-SA) and
 FrequencyWords (content CC BY-SA 4.0) and are distributed under those terms.
-The datasets used for training keep their own licenses.
+The model weights in `iOS/LM` and `iOS/NN` were trained on third-party data
+(OpenSubtitles via OPUS, Leipzig Wortschatz corpora, Yandex Cup 2023
+NeuroSwipe), which keep their own terms; see [NOTICE](NOTICE).
