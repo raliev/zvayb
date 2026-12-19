@@ -32,7 +32,7 @@ enum AppSettings {
 
     private static let keychainQuery: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "com.raufaliev.swipekeyboard",
+        kSecAttrService as String: "com.atlasapps.swibe",
         kSecAttrAccount as String: "anthropic-api-key",
     ]
 

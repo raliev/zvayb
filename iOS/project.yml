@@ -1,13 +1,13 @@
 name: SwipeKeyboard
 options:
-  bundleIdPrefix: com.raufaliev
+  bundleIdPrefix: com.atlasapps
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
   developmentLanguage: en
 settings:
   base:
-    DEVELOPMENT_TEAM: QT97GMDQKJ   # Personal Team (free Apple ID)
+    DEVELOPMENT_TEAM: 494SG349UD
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1"
@@ -30,24 +30,25 @@ targets:
     entitlements:
       path: App/App.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.raufaliev.swipekeyboard]
+        com.apple.security.application-groups: [group.com.atlasapps.swibe]
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Zvayb
+        CFBundleDisplayName: Swibe
         UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
         UIRequiresFullScreen: true
         UIBackgroundModes: [audio]
-        NSMicrophoneUsageDescription: To record dictation for the Zvayb keyboard.
+        NSMicrophoneUsageDescription: To record dictation for the Swibe keyboard.
         NSSpeechRecognitionUsageDescription: To turn dictation into text right on your iPhone.
         NSPhotoLibraryUsageDescription: To send your latest screenshot to Claude as context.
         CFBundleURLTypes:
-          - CFBundleURLName: com.raufaliev.swipekeyboard
+          - CFBundleURLName: com.atlasapps.swibe
             CFBundleURLSchemes: [swipekeyboard]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.raufaliev.swipekeyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.atlasapps.swibe
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
   SwipeKeyboardExt:
@@ -77,11 +78,11 @@ targets:
     entitlements:
       path: Keyboard/Keyboard.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.raufaliev.swipekeyboard]
+        com.apple.security.application-groups: [group.com.atlasapps.swibe]
     info:
       path: Keyboard/Info.plist
       properties:
-        CFBundleDisplayName: Zvayb
+        CFBundleDisplayName: Swibe
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -92,6 +93,6 @@ targets:
             RequestsOpenAccess: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.raufaliev.swipekeyboard.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.atlasapps.swibe.keyboard
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"

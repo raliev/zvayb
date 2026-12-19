@@ -8,7 +8,7 @@ import Foundation
 /// ping each other with Darwin notifications (which reach a backgrounded app
 /// as long as it is running, i.e. while its audio session is active).
 public enum VoiceBridge {
-    public static let appGroup = "group.com.raufaliev.swipekeyboard"
+    public static let appGroup = "group.com.atlasapps.swibe"
     public static let appURL = URL(string: "swipekeyboard://voice")!
 
     /// Settings the keyboard reads (requires Full Access on the keyboard side).
@@ -29,9 +29,9 @@ public enum VoiceBridge {
     public static let swipeLogLimitKey = "swipeLogLimit"
     public static let defaultSwipeLogLimit = 2000
 
-    static let commandNotification = "com.raufaliev.swipekeyboard.command"
-    static let statusNotification = "com.raufaliev.swipekeyboard.status"
-    static let settingsNotification = "com.raufaliev.swipekeyboard.settings"
+    static let commandNotification = "com.atlasapps.swibe.command"
+    static let statusNotification = "com.atlasapps.swibe.status"
+    static let settingsNotification = "com.atlasapps.swibe.settings"
 
     public struct Request: Codable, Equatable, Sendable {
         public var id: UUID

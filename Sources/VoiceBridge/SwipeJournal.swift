@@ -56,7 +56,7 @@ public enum SwipeJournal {
             guard let url, FileManager.default.fileExists(atPath: url.path) else { return nil }
             let f = DateFormatter()
             f.dateFormat = "yyyy-MM-dd-HHmm"
-            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("zvayb-swipes-\(f.string(from: Date())).jsonl")
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("swibe-swipes-\(f.string(from: Date())).jsonl")
             try? FileManager.default.removeItem(at: copy)
             do { try FileManager.default.copyItem(at: url, to: copy) } catch { return nil }
             return copy

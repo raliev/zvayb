@@ -61,7 +61,7 @@ if not args.no_quantize:
     cfg = ct.optimize.coreml.OptimizationConfig(
         global_config=ct.optimize.coreml.OpLinearQuantizerConfig(mode="linear_symmetric"))
     mlmodel = ct.optimize.coreml.linear_quantize_weights(mlmodel, config=cfg)
-mlmodel.short_description = "Zvayb context model for swipe candidates"
+mlmodel.short_description = "Swibe context model for swipe candidates"
 
 os.makedirs(args.out, exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:

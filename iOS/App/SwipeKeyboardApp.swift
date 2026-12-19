@@ -33,8 +33,8 @@ struct ContentView: View {
                     RecordingSection(session: session)
                 }
                 Section("How to enable") {
-                    Text("1. Settings → General → Keyboard → Keyboards → Add New Keyboard → “Zvayb”.")
-                    Text("2. Tap “Zvayb” there and turn on “Allow Full Access” — voice input needs it.")
+                    Text("1. Settings → General → Keyboard → Keyboards → Add New Keyboard → “Swibe”.")
+                    Text("2. Tap “Swibe” there and turn on “Allow Full Access” — voice input needs it.")
                     Text("3. In any text field, switch to it with the 🌐 key.")
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -53,7 +53,7 @@ struct ContentView: View {
                     Section("Last transcript") { Text(session.lastTranscript).foregroundColor(.secondary) }
                 }
             }
-            .navigationTitle("Zvayb")
+            .navigationTitle("Swibe")
         }
     }
 }

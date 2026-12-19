@@ -73,7 +73,7 @@ struct SwipeDemoApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Zvayb") {
+        WindowGroup("Swibe") {
             DemoView(buffer: state.buffer, model: state.model, logPath: state.log.url.path, contextLM: state.contextLM)
         }
         .windowResizability(.contentSize)

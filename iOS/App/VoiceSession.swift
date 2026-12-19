@@ -67,16 +67,16 @@ final class VoiceSession: ObservableObject {
         status = VoiceBridge.Status()
         status.requestID = request.id
 
-        guard !AppSettings.apiKey.isEmpty else { return fail(String(localized: "Enter your Claude API key in the Zvayb app")) }
+        guard !AppSettings.apiKey.isEmpty else { return fail(String(localized: "Enter your Claude API key in the Swibe app")) }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized, Self.micAuthorized else {
-            return fail(String(localized: "Open Zvayb and allow the microphone and speech recognition"))
+            return fail(String(localized: "Open Swibe and allow the microphone and speech recognition"))
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: AppSettings.speechLocale)),
               recognizer.isAvailable else { return fail(String(localized: "Speech recognition is unavailable right now")) }
 
         do { try startEngine() } catch {
             VoiceBridge.log("app", "startEngine failed: \(error)")
-            return fail(String(localized: "Couldn’t turn on the microphone. Open Zvayb and try again"))
+            return fail(String(localized: "Couldn’t turn on the microphone. Open Swibe and try again"))
         }
 
         let req = SFSpeechAudioBufferRecognitionRequest()
@@ -175,10 +175,10 @@ final class VoiceSession: ObservableObject {
             VoiceBridge.log("app", "screenshot: \(screenshot.map { "\($0.count / 1024) KB" } ?? "none") photosAuthorized=\(ScreenshotProvider.isAuthorized)")
             if screenshot == nil {
                 if !ScreenshotProvider.isAuthorized {
-                    return fail(String(localized: "Allow Zvayb to access Photos to send screenshots"))
+                    return fail(String(localized: "Allow Swibe to access Photos to send screenshots"))
                 }
                 if ScreenshotProvider.isLimited {
-                    return fail(String(localized: "Zvayb can see only selected photos — give it full Photos access in Settings"))
+                    return fail(String(localized: "Swibe can see only selected photos — give it full Photos access in Settings"))
                 }
                 return fail(String(localized: "No recent screenshot. Take one (side button + volume up) and tap 📷 again"))
             }

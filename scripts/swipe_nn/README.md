@@ -5,7 +5,7 @@ trajectory into per-frame letter probabilities (CTC). On the phone a
 dictionary-constrained search over those probabilities adds candidates the
 classic decoder misses, and every candidate is scored by
 CTC probability + word frequency + a little geometry (`NeuralDecoder`).
-Off by default: Zvayb app → «Голосовой ввод и Claude» → «Экспериментально» →
+Off by default: Swibe app → «Голосовой ввод и Claude» → «Экспериментально» →
 «Нейросетевой декодер (RU)».
 
 Data: Yandex Cup 2023 NeuroSwipe (~6M training swipes, 10k real validation

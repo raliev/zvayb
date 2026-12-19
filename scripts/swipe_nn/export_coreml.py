@@ -36,7 +36,7 @@ mlmodel = ct.convert(
         op_selector=lambda op: op.op_type not in ("layer_norm", "softmax", "log", "reduce_log_sum_exp", "exp")),
     convert_to="mlprogram",
 )
-mlmodel.short_description = "Zvayb swipe encoder (CTC)"
+mlmodel.short_description = "Swibe swipe encoder (CTC)"
 
 os.makedirs(args.out, exist_ok=True)
 target = os.path.join(args.out, "SwipeEncoder.mlmodelc")

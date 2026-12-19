@@ -1,4 +1,6 @@
-# Zvayb
+# Swibe
+
+Based on [Zvayb](https://github.com/raliev/zvayb) by Rauf Aliev (MIT License).
 
 A swipe keyboard for iPhone for Russian and English, built as a personal
 project. It decodes gestures on the device with a classic geometric decoder,
@@ -141,7 +143,7 @@ Top-1 means the intended word is the first suggestion.
 
 Synthetic swipes are noisy splines through key centres and are far easier
 than real ones. The real-swipe numbers are the honest benchmark. Real
-swipes were mapped from Yandex's keyboard geometry to Zvayb's with a per-row
+swipes were mapped from Yandex's keyboard geometry to Swibe's with a per-row
 fit (error under 0.004 key widths at key centres).
 
 ## Repository layout

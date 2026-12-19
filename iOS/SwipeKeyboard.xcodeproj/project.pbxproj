@@ -220,11 +220,11 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					6686030639B83EF7DCF47F30 = {
-						DevelopmentTeam = QT97GMDQKJ;
+						DevelopmentTeam = 494SG349UD;
 						ProvisioningStyle = Automatic;
 					};
 					B1917F937612A6DFFC6916BE = {
-						DevelopmentTeam = QT97GMDQKJ;
+						DevelopmentTeam = 494SG349UD;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -321,7 +321,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard.keyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atlasapps.swibe.keyboard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -363,7 +363,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = QT97GMDQKJ;
+				DEVELOPMENT_TEAM = 494SG349UD;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -398,7 +398,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard.keyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atlasapps.swibe.keyboard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -440,7 +440,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = QT97GMDQKJ;
+				DEVELOPMENT_TEAM = 494SG349UD;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -483,7 +483,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atlasapps.swibe;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -502,7 +502,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raufaliev.swipekeyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atlasapps.swibe;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

@@ -1,7 +1,7 @@
 # Context model (experimental)
 
 A small transformer (~10M parameters, ~10 MB int8) that re-ranks swipe
-candidates by the preceding words. It is off by default: Zvayb app →
+candidates by the preceding words. It is off by default: Swibe app →
 «Голосовой ввод и Claude» → «Экспериментально» → «Контекстная модель».
 
 ## 1. Train on the GPU machine (e.g. RTX 5090)

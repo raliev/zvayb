@@ -57,7 +57,7 @@ final class VoiceClient {
             let fullAccess = controller?.hasFullAccess == true
             model.voiceState = .error(fullAccess
                 ? String(localized: "Full Access is on, but the shared folder is unavailable: \(reason)")
-                : String(localized: "Turn on “Allow Full Access” for Zvayb and switch keyboards with 🌐"))
+                : String(localized: "Turn on “Allow Full Access” for Swibe and switch keyboards with 🌐"))
             return
         }
         let context = String((controller?.textDocumentProxy.documentContextBeforeInput ?? "").suffix(600))
@@ -106,11 +106,11 @@ final class VoiceClient {
             let waited = Date().timeIntervalSince(startedAt)
             if waited > 30 {
                 VoiceBridge.log("kbd", "timeout: app never picked up the request")
-                finish(.error(String(localized: "Zvayb didn’t respond. Open it and try again")))
+                finish(.error(String(localized: "Swibe didn’t respond. Open it and try again")))
             } else if waited > 4, case .starting(nil) = model.voiceState {
                 VoiceBridge.log("kbd", "no response after 4s")
                 // The app still picks the command up if opened within a minute.
-                model.voiceState = .starting(hint: String(localized: "The app isn’t responding — open Zvayb manually and come back"))
+                model.voiceState = .starting(hint: String(localized: "The app isn’t responding — open Swibe manually and come back"))
             }
             return
         }
@@ -155,6 +155,6 @@ final class VoiceClient {
             responder = r.next
         }
         VoiceBridge.log("kbd", "openURL: no UIApplication in responder chain")
-        model.voiceState = .error(String(localized: "Open the Zvayb app manually and come back here"))
+        model.voiceState = .error(String(localized: "Open the Swibe app manually and come back here"))
     }
 }
