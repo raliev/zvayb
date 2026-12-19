@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-The MIT License covers the source code. The dictionary data in
-Sources/SwipeCore/Resources (*.bin, *.txt) is derived from OpenCorpora
-(CC BY-SA) and FrequencyWords (content CC BY-SA 4.0) and is distributed under
-those licenses. Datasets used to train the optional models keep their own
-licenses.

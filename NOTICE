@@ -1,0 +1,8 @@
+Zvayb
+Copyright (c) 2026 Rauf Aliev
+
+The MIT License covers the source code. The dictionary data in
+Sources/SwipeCore/Resources (*.bin, *.txt) is derived from OpenCorpora
+(CC BY-SA) and FrequencyWords (content CC BY-SA 4.0) and is distributed under
+those licenses. Datasets used to train the optional models keep their own
+licenses.
