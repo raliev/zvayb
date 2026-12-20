@@ -19,6 +19,10 @@ public enum VoiceBridge {
     public static let neuralDecoderKey = "experimentalNeuralDecoder"
     /// Learning from corrections on/off (default on).
     public static let personalSwipesKey = "learnFromCorrections"
+    /// Also learn from retried swipes and fixed endings, and unlearn rejected ones (default on).
+    public static let adaptiveLearningKey = "adaptiveSwipeLearning"
+    /// Space before a letter tapped right after a swiped word on/off (default on).
+    public static let spaceAfterSwipeKey = "spaceBeforeTapAfterSwipe"
 
     /// Remembered corrected swipes per language, shared so the app can clear them.
     public static func personalSwipesURL(language: String) -> URL? {

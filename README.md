@@ -18,9 +18,13 @@ macOS demo app, a command-line evaluation tool, and the iOS keyboard extension.
   numbers and symbols pages. All layouts share one geometry, so switching
   pages or languages doesn't change the keyboard height.
 - **Any word form.** The Russian dictionary holds 3.2M word forms from
-  OpenCorpora in a 1.9 MB DAWG. Words missing from the dictionary can still
+  OpenCorpora in a 2 MB DAWG. Words missing from the dictionary can still
   be swiped: a character model spells the most Russian-looking (or
   English-looking) word along the path.
+- **Hyphens and apostrophes without lifting the finger.** Swipe `почемуто`
+  and get `почему-то` (also `всё-таки`, `кто-нибудь`, `по-моему`, …); swipe
+  `dont` and get `don't`. After a hyphen typed by hand, the next swiped word
+  attaches without a space.
 - **Multi-touch input.** Fast overlapping taps (rollover), shift held together
   with a letter, a space-bar trackpad for moving the cursor, backspace repeat,
   and long-press alternates (`-` → `—`, `"` → `«`/`»` depending on context,
@@ -196,7 +200,7 @@ Claude).
 
 | Resource | Built by | Source data |
 |---|---|---|
-| `{ru,en}_dawg.bin`, `_freq.bin`, `_charlm.bin`, `_words.txt` | `scripts/build_model.py` | OpenCorpora (via `pymorphy3-dicts-ru`), FrequencyWords / OpenSubtitles 2018 |
+| `{ru,en}_dawg.bin`, `_freq.bin`, `_charlm.bin`, `_words.txt`, `_variants.txt` | `scripts/build_model.py` | OpenCorpora (via `pymorphy3-dicts-ru`), FrequencyWords / OpenSubtitles 2018, Leipzig Wortschatz web corpus (hyphenated words) |
 | `iOS/LM/ContextLM.mlmodelc` | `scripts/lm` | OpenSubtitles 2018 (OPUS), Leipzig Wortschatz news and Wikipedia |
 | `iOS/NN/SwipeEncoder.mlmodelc` | `scripts/swipe_nn` | Yandex Cup 2023 NeuroSwipe |
 
@@ -226,8 +230,9 @@ device until you export it.
 ## Licenses
 
 The code is released under the [MIT License](LICENSE). The dictionary data in
-`Sources/SwipeCore/Resources` derive from OpenCorpora (CC BY-SA) and
-FrequencyWords (content CC BY-SA 4.0) and are distributed under those terms.
+`Sources/SwipeCore/Resources` derive from OpenCorpora (CC BY-SA),
+FrequencyWords (content CC BY-SA 4.0) and Leipzig Wortschatz word counts
+(CC BY) and are distributed under those terms.
 The model weights in `iOS/LM` and `iOS/NN` were trained on third-party data
 (OpenSubtitles via OPUS, Leipzig Wortschatz corpora, Yandex Cup 2023
 NeuroSwipe), which keep their own terms; see [NOTICE](NOTICE).

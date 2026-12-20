@@ -74,6 +74,18 @@ public struct KeyboardLayout: Sendable {
     /// Key whose centre the swipe should pass for this character, if any.
     public func keyIndex(for c: Character) -> Int? { letterKey[c] }
 
+    /// Keys a swipe of `word` passes through, consecutive repeats collapsed
+    /// ("класс" -> к л а с). The hyphen and apostrophe are not swiped
+    /// ("почему-то", "don't") and are skipped; nil if another character has no key.
+    public func swipeKeys(_ word: String) -> [Int]? {
+        var keys: [Int] = []
+        for c in word.lowercased() where c != "-" && c != "'" {
+            guard let k = letterKey[c] else { return nil }
+            if keys.last != k { keys.append(k) }
+        }
+        return keys
+    }
+
     public func key(at p: Pt) -> Key? {
         if let k = keys.first(where: { $0.frame.contains(p) }) { return k }
         // Edges and gaps snap to the nearest key.

@@ -32,6 +32,13 @@ final class SwipeCoreTests: XCTestCase {
         XCTAssertEqual(l.keyIndex(for: "ъ"), l.keyIndex(for: "х"))
     }
 
+    func testPhraseDecoderSplitsOneSwipeIntoWords() throws {
+        let d = PhraseDecoder(model: try MorphModel.bundledRussian(), layout: .russian, bigram: BigramModel.bundled(.russian))
+        XCTAssertEqual(d.decode(path("можетнабратьнапример")).first?.text, "может набрать например")
+        XCTAssertEqual(PhraseDecoder.previousWord(in: "Привет, как "), "как")
+        XCTAssertNil(PhraseDecoder.previousWord(in: "Привет. "))
+    }
+
     func testDecodesExactPath() {
         let d = GeometricDecoder(lexicon: Self.lexicon)
         XCTAssertEqual(d.decode(path("привет"), limit: 3).first?.word, "привет")
@@ -53,6 +60,16 @@ final class SwipeCoreTests: XCTestCase {
         engine.tap(KeyboardLayout.russian.keys.first { $0.kind == .symbol(".") }!)
         swipe("пока")
         XCTAssertEqual(buf.text, "Привет. Пока")
+        engine.tap(KeyboardLayout.numbers(for: .russian).keys.first { $0.kind == .symbol("-") }!)
+        swipe("как")
+        XCTAssertEqual(buf.text, "Привет. Пока-как")
+        engine.typeLetter("н")
+        engine.typeLetter("е")
+        XCTAssertEqual(buf.text, "Привет. Пока-как не")
+        engine.spaceBeforeTapAfterSwipe = false
+        swipe("дела")
+        engine.typeLetter("х")
+        XCTAssertEqual(buf.text, "Привет. Пока-как не делах")
     }
 
     func testSuggestionReplacesSwipedWordAndLogsChoice() {
@@ -95,6 +112,87 @@ final class SwipeCoreTests: XCTestCase {
         XCTAssertEqual(t.contextPrior, DecoderTuning.defaults.contextPrior)
     }
 
+    private func key(_ kind: KeyKind) -> Key { KeyboardLayout.russian.keys.first { $0.kind == kind }! }
+    private var space: Key { KeyboardLayout.russian.keys.first { if case .space = $0.kind { return true }; return false }! }
+    private func cand(_ w: String) -> SwipeCandidate { SwipeCandidate(word: w, score: 0, distance: 0, logFreq: 0) }
+    /// The word's ideal path, wobbled sideways (a sloppy swipe of it).
+    private func sloppy(_ word: String, _ amp: Float) -> [Pt] {
+        Polyline.resample(path(word), count: 32).enumerated().map { i, p in Pt(p.x, p.y + amp * sin(Float(i) / 2)) }
+    }
+
+    func testRetriedSwipesTeachTheKeptWord() {
+        let buf = Buffer()
+        let engine = InputEngine(output: buf, lexicon: Self.lexicon)
+        var learned: [(Int, String)] = []
+        let tries = [sloppy("привет", 0.5), sloppy("привет", 0.4), sloppy("привет", 0.1)]
+        engine.onSwipeCorrected = { pts, w in learned.append((tries.firstIndex(of: pts) ?? -1, w)) }
+        engine.swipe(points: tries[0], candidates: [cand("пока")])
+        engine.tap(key(.backspace))
+        engine.swipe(points: tries[1], candidates: [cand("при")])
+        engine.tap(key(.backspace))
+        engine.swipe(points: tries[2], candidates: [cand("привет")])
+        engine.tap(space)
+        XCTAssertEqual(learned.map(\.0), [0, 1])
+        XCTAssertEqual(Set(learned.map(\.1)), ["привет"])
+
+        // A different word after a deletion is a change of mind, not a retry.
+        learned = []
+        engine.swipe(points: path("пока"), candidates: [cand("пока")])
+        engine.tap(key(.backspace))
+        engine.swipe(points: path("как"), candidates: [cand("как")])
+        engine.tap(space)
+        XCTAssertTrue(learned.isEmpty)
+
+        // Switched off: retries teach nothing.
+        engine.adaptiveLearning = false
+        engine.swipe(points: tries[0], candidates: [cand("пока")])
+        engine.tap(key(.backspace))
+        engine.swipe(points: tries[2], candidates: [cand("привет")])
+        engine.tap(space)
+        XCTAssertTrue(learned.isEmpty)
+    }
+
+    func testFixedEndingTeachesTheFixedWord() {
+        let buf = Buffer()
+        buf.text = "Я "
+        let engine = InputEngine(output: buf, lexicon: Self.lexicon)
+        var learned: [String] = []
+        engine.onSwipeCorrected = { _, w in learned.append(w) }
+        engine.swipe(points: path("дела"), candidates: [cand("дела")])
+        engine.tap(space)
+        engine.tap(key(.backspace))
+        engine.tap(key(.backspace))
+        engine.typeLetter("о")
+        engine.tap(space)
+        XCTAssertEqual(buf.text, "Я дело ")
+        XCTAssertEqual(learned, ["дело"])
+
+        // The next word sharing a beginning is not an edit of this one.
+        learned = []
+        engine.swipe(points: path("при"), candidates: [cand("при")])
+        engine.tap(space)
+        for c in "привет" { engine.typeLetter(c) }
+        engine.tap(space)
+        XCTAssertTrue(learned.isEmpty)
+    }
+
+    func testPersonalSwipesUnlearnAndRelearn() {
+        let store = PersonalSwipes(url: nil)
+        let swipe = sloppy("привет", 0.3)
+        store.learn(word: "привет", points: swipe)
+        store.learn(word: "привет", points: sloppy("привет", 0.35))
+        XCTAssertEqual(store.count, 1, "a close swipe of the same word merges")
+        let full = store.matches(swipe)["привет"]!
+        store.learn(word: "пока", points: swipe)
+        let weak = store.matches(swipe)["привет"]!
+        XCTAssertLessThan(weak, full, "another word chosen for the swipe weakens the old one")
+        store.confirm(word: "привет", points: swipe)
+        XCTAssertGreaterThan(store.matches(swipe)["привет"]!, weak, "keeping it again restores trust")
+        for _ in 0..<4 { store.learn(word: "пока", points: swipe) }
+        XCTAssertNil(store.matches(swipe)["привет"], "rejected repeatedly, it is forgotten")
+        XCTAssertNotNil(store.matches(swipe)["пока"])
+    }
+
     func testCompletions() {
         XCTAssertEqual(Self.lexicon.completions(prefix: "пр", limit: 3), ["привет", "при"])
     }
@@ -122,6 +220,14 @@ final class BeamDecoderTests: XCTestCase {
 
     func testCommonWord() {
         XCTAssertEqual(Self.decoder.decode(path("привет"), limit: 3).first?.word, "привет")
+    }
+
+    func testHyphenatedWord() {
+        for w in ["почему-то", "все-таки", "кто-нибудь", "по-моему"] {
+            let res = Self.decoder.decode(path(w), limit: 3).map(\.word)
+            XCTAssertEqual(res.first, w)
+            XCTAssertFalse(res.contains(w.replacingOccurrences(of: "-", with: "")))
+        }
     }
 
     func testSpellsWithoutDictionary() {

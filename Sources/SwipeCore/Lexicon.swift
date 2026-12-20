@@ -25,14 +25,8 @@ public final class Lexicon: @unchecked Sendable {
         entries.reserveCapacity(words.count)
         let total = Float(words.reduce(0) { $0 + $1.1 })
         for (w, count) in words {
-            var keys: [UInt8] = []
-            var ok = true
-            for c in w {
-                guard let k = layout.keyIndex(for: c) else { ok = false; break }
-                if keys.last != UInt8(k) { keys.append(UInt8(k)) }
-            }
-            if !ok { continue }
-            entries.append(LexEntry(word: w, keys: keys, logFreq: log(Float(max(count, 1)) / total)))
+            guard let keys = layout.swipeKeys(w) else { continue }
+            entries.append(LexEntry(word: w, keys: keys.map(UInt8.init), logFreq: log(Float(max(count, 1)) / total)))
         }
 
         var byEnds: [Int: [Int32]] = [:]

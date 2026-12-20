@@ -107,12 +107,7 @@ public final class GeometricDecoder: SwipeDecoder, @unchecked Sendable {
 
     /// Template score of any word, in or out of the lexicon, given its log-frequency.
     public func score(_ points: [Pt], word: String, logFreq: Float) -> Float? {
-        var keys: [Int] = []
-        for c in word.lowercased() {
-            guard let k = lexicon.layout.keyIndex(for: c) else { return nil }
-            if keys.last != k { keys.append(k) }
-        }
-        guard points.count >= 2, keys.count >= 2 else { return nil }
+        guard let keys = lexicon.layout.swipeKeys(word), points.count >= 2, keys.count >= 2 else { return nil }
         let n = params.samples
         let d = dtw(Polyline.resample(points, count: n), Polyline.resample(keys.map { centers[$0] }, count: n))
         return -d * d / (2 * params.sigma * params.sigma) + params.freqWeight * logFreq

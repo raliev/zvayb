@@ -1,4 +1,4 @@
-"“Learn from corrections”: when you delete a swiped word and type the right one (or pick it from the suggestions), the keyboard remembers how you swipe that word. The context model picks words using the previous words; the neural decoder understands sloppy swipes better. If the keyboard becomes slow or disappears, turn them off. They also switch themselves off until the keyboard restarts when memory is low or they are too slow." = "«Учиться на исправлениях»: если вы удалили свайпнутое слово и набрали нужное буквами (или выбрали его в подсказках), клавиатура запомнит, как вы свайпаете это слово. Контекстная модель выбирает слово с учётом предыдущих слов; нейросетевой декодер лучше понимает неаккуратные свайпы. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе они отключаются сами до перезапуска клавиатуры.";
+"“Learn from corrections”: when you delete a swiped word and type the right one (or pick it from the suggestions), the keyboard remembers how you swipe that word. “Learn from retries and fixes”: also when you delete a swipe and swipe the word again until it comes out right, or fix the ending of a swiped word; a remembered swipe loses weight when you choose another word for it. The context model picks words using the previous words; the neural decoder understands sloppy swipes better. If the keyboard becomes slow or disappears, turn them off. They also switch themselves off until the keyboard restarts when memory is low or they are too slow." = "«Учиться на исправлениях»: если вы удалили свайпнутое слово и набрали нужное буквами (или выбрали его в подсказках), клавиатура запомнит, как вы свайпаете это слово. «Учиться на повторах и правках»: ещё и когда вы удаляете свайп и свайпаете слово заново, пока не получится, или исправляете окончание свайпнутого слова; если для запомненного свайпа выбрано другое слово, он теряет вес. Контекстная модель выбирает слово с учётом предыдущих слов; нейросетевой декодер лучше понимает неаккуратные свайпы. Если клавиатура начнёт тормозить или пропадать — выключите. При нехватке памяти или медленной работе они отключаются сами до перезапуска клавиатуры.";
 "While the microphone stays on, the next dictation starts right from the keyboard without switching to the app; the orange microphone indicator is lit meanwhile. The screenshot is the latest one you took (side button + volume up)." = "Пока микрофон «держится», следующая диктовка начинается прямо с клавиатуры, без перехода в приложение; в это время горит оранжевый индикатор микрофона. Скриншот — последний сделанный вами (боковая кнопка + громкость вверх).";
 "🎤 on the keyboard dictates text; 📷 does the same and adds your latest screenshot as context. Claude rewrites or translates it into the keyboard’s language." = "🎤 на клавиатуре — надиктовать текст; 📷 — то же, плюс последний скриншот как контекст. Claude перескажет или переведёт на язык клавиатуры.";
 "Go back to the previous app (◀ in the top-left corner) — recording continues, and “Done” on the keyboard inserts the text." = "Вернитесь в предыдущее приложение (◀ в левом верхнем углу) — запись продолжится, а «Готово» на клавиатуре вставит текст.";
@@ -13,6 +13,7 @@
 "Additional instructions" = "Дополнительные указания";
 "Learn from corrections" = "Учиться на исправлениях";
 "Forget learned swipes" = "Забыть выученные свайпы";
+"Learn from retries and fixes" = "Учиться на повторах и правках";
 "Last transcript" = "Последняя расшифровка";
 "Photos (for screenshots)" = "Фото (для скриншотов)";
 "Swipe typing and log" = "Свайп-набор и журнал";
@@ -92,3 +93,6 @@
 "context model" = "контекстная модель";
 "neural decoder" = "нейросетевой декодер";
 "Not installed in this build: %@." = "Не установлено в этой сборке: %@.";
+"Space after swiped word" = "Пробел после свайпнутого слова";
+"Spaces" = "Пробелы";
+"If you tap letters right after a swiped word, a space is inserted before them, as before the next swipe." = "Если сразу после свайпнутого слова набирать буквы нажатиями, перед ними сам поставится пробел — как перед следующим свайпом.";
