@@ -52,7 +52,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.atlasapps.swibe
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
   SwipeKeyboardExt:
     type: app-extension
     platform: iOS
@@ -99,4 +99,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.atlasapps.swibe.keyboard
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
