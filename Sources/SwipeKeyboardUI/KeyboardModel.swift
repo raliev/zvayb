@@ -140,13 +140,15 @@ public final class KeyboardModel: ObservableObject {
     // shift can be held together with a letter. A touch becomes a swipe only
     // after moving `swipeStart` away from where it landed.
 
-    private enum TouchMode { case pending, swipe, cursor, longPress(Character), shift, backspace, done }
+    private enum TouchMode { case pending, swipe, cursor, longPress([Character]), shift, backspace, done }
     private struct Touch {
         var points: [Pt]
         let key: Key
         var mode: TouchMode
         var began = Date()
         var cursorX: Float = 0
+        /// Where the finger was when the long-press popup opened.
+        var popupX: Float = 0
         /// A finger that may still become a tap.
         var isActiveTap: Bool { if case .pending = mode { return true }; return false }
     }
@@ -164,9 +166,29 @@ public final class KeyboardModel: ObservableObject {
     private let cursorFlick: Float = 1.5
     private let cursorStep: Float = 0.45
     private let longPressDelay = 0.45
+    /// Taps on the same key closer than this pick its alternates in turn.
+    private let multiTapWindow = 0.35
 
-    /// Alternate shown while a key is long-pressed (UI bubble), keyed by key id.
-    @Published public private(set) var longPress: (keyID: Int, text: String)?
+    /// Alternates shown while a key is long-pressed: the first one sits above
+    /// the key, the rest follow to the right (to the left near the right edge).
+    public struct LongPressPopup: Equatable {
+        public let keyID: Int
+        public let options: [String]
+        public var selected: Int
+        public let leftward: Bool
+    }
+    @Published public private(set) var longPress: LongPressPopup?
+
+    /// The run of quick taps on one key: the second tap swaps the typed
+    /// character for the first alternate, the third for the second.
+    private struct TapRun {
+        let kind: KeyKind
+        let alternates: [Character]
+        var count: Int
+        var typed: Character
+        var date: Date
+    }
+    private var tapRun: TapRun?
     /// True while the space bar works as a trackpad.
     @Published public private(set) var cursorMode = false
 
@@ -190,7 +212,7 @@ public final class KeyboardModel: ObservableObject {
             touch.mode = .backspace
             startRepeat(key)
         default:
-            if alternate(for: key) != nil || isSpace(key) {
+            if !alternates(for: key).isEmpty || isSpace(key) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + longPressDelay) { [weak self] in
                     self?.longPressFired(id: id)
                 }
@@ -216,6 +238,12 @@ public final class KeyboardModel: ObservableObject {
                 t.mode = .swipe
                 let now = Date().timeIntervalSinceReferenceDate
                 trail = t.points.map { TrailPoint(p: $0, time: now) }
+            }
+        case .longPress(let alts):
+            if var popup = longPress, alts.count > 1 {
+                let step = (p.x - t.popupX) / Float(t.key.frame.w) * (popup.leftward ? -1 : 1)
+                popup.selected = min(max(Int((step + 0.5).rounded(.down)), 0), alts.count - 1)
+                if popup != longPress { longPress = popup }
             }
         case .swipe:
             let now = Date().timeIntervalSinceReferenceDate
@@ -252,8 +280,10 @@ public final class KeyboardModel: ObservableObject {
             decodeSwipe(t.points)
         case .cursor:
             cursorMode = false
-        case .longPress(let c):
+        case .longPress(let alts):
+            let c = alts[longPress?.selected ?? 0]
             longPress = nil
+            tapRun = nil
             if t.key.isLetter {
                 if touches.values.contains(where: { if case .shift = $0.mode { return true }; return false }) {
                     shiftHeldUsed = true
@@ -297,7 +327,24 @@ public final class KeyboardModel: ObservableObject {
             shiftHeldUsed = true
             if engine.shift == .off { engine.setShift(.once) }
         }
+        let now = Date()
+        if var run = tapRun, run.kind == key.kind, now.timeIntervalSince(run.date) < multiTapWindow,
+           run.count <= run.alternates.count, engine.contextBeforeCursor.last == run.typed {
+            engine.replaceLastTyped(with: run.alternates[run.count - 1])
+            run.count += 1
+            run.date = now
+            run.typed = engine.contextBeforeCursor.last ?? " "
+            tapRun = run
+            return
+        }
+        // Computed before the tap: the quote's alternates depend on what precedes it.
+        let alts = alternates(for: key)
         tap(key)
+        if !alts.isEmpty, let typed = engine.contextBeforeCursor.last {
+            tapRun = TapRun(kind: key.kind, alternates: alts, count: 1, typed: typed, date: now)
+        } else {
+            tapRun = nil
+        }
     }
 
     private func longPressFired(id: Int) {
@@ -307,25 +354,28 @@ public final class KeyboardModel: ObservableObject {
             t.mode = .cursor
             t.cursorX = t.points.last!.x
             cursorMode = true
-        } else if let alt = alternate(for: t.key) {
-            t.mode = .longPress(alt)
-            let shown = t.key.isLetter && shift != .off ? String(alt).uppercased() : String(alt)
-            longPress = (t.key.id, shown)
+        } else if case let alts = alternates(for: t.key), !alts.isEmpty {
+            t.mode = .longPress(alts)
+            t.popupX = t.points.last!.x
+            let shown = alts.map { t.key.isLetter && shift != .off ? String($0).uppercased() : String($0) }
+            let leftward = t.key.frame.x + Float(alts.count) * t.key.frame.w > layout.width
+            longPress = LongPressPopup(keyID: t.key.id, options: shown, selected: 0, leftward: leftward)
         }
         touches[id] = t
     }
 
-    /// Long-press alternates: em dash for the hyphen, guillemets for the quote
-    /// (opening after a space or at the start, closing otherwise).
-    private func alternate(for key: Key) -> Character? {
-        if case .letter("е") = key.kind { return "ё" }
-        guard case .symbol(let c) = key.kind else { return nil }
-        switch c {
-        case "-": return "—"
-        case "\"":
+    /// Long-press alternates, also picked by double and triple taps: ё, ъ,
+    /// dashes for the hyphen, guillemets for the quote (the opening one first
+    /// after a space or at the start, the closing one first otherwise).
+    public func alternates(for key: Key) -> [Character] {
+        switch key.kind {
+        case .letter("е"): return ["ё"]
+        case .letter("ь"): return ["ъ"]
+        case .symbol("-"): return ["—", "–"]
+        case .symbol("\""):
             let last = engine.contextBeforeCursor.last
-            return last == nil || last!.isWhitespace || "([—".contains(last!) ? "«" : "»"
-        default: return nil
+            return last == nil || last!.isWhitespace || "([—".contains(last!) ? ["«", "»"] : ["»", "«"]
+        default: return []
         }
     }
 

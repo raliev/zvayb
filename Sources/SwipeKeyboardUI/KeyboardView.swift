@@ -25,20 +25,32 @@ public struct KeyboardView: View {
                     .frame(height: Self.suggestionBarHeight)
                 ZStack(alignment: .topLeading) {
                     ForEach(model.layout.keys) { key in
-                        KeyCap(key: key, shift: model.shift, scheme: scheme)
+                        KeyCap(key: key, shift: model.shift, scheme: scheme,
+                               hint: model.alternates(for: key).first.map(String.init))
                             .opacity(model.cursorMode ? 0.35 : 1)   // space-bar trackpad, like iOS
                             .frame(width: CGFloat(key.frame.w) * scale, height: CGFloat(key.frame.h) * scale)
                             .offset(x: CGFloat(key.frame.x) * scale, y: CGFloat(key.frame.y) * scale)
                     }
                     Trail(points: model.trail, scale: scale)
                     if let lp = model.longPress, let key = model.layout.keys.first(where: { $0.id == lp.keyID }) {
-                        // Long-press alternate, shown above the key.
-                        Text(lp.text)
-                            .font(.system(size: 26))
-                            .frame(width: max(CGFloat(key.frame.w) * scale, 44), height: CGFloat(key.frame.h) * scale * 0.9)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Palette.key(scheme)).shadow(radius: 2))
-                            .offset(x: CGFloat(key.frame.x) * scale, y: CGFloat(key.frame.y - key.frame.h) * scale)
-                            .allowsHitTesting(false)
+                        // Long-press alternates above the key; sliding picks one.
+                        let w = CGFloat(key.frame.w) * scale
+                        let n = CGFloat(lp.options.count)
+                        HStack(spacing: 0) {
+                            ForEach(Array(lp.options.enumerated()), id: \.offset) { i, option in
+                                Text(option)
+                                    .font(.system(size: 26))
+                                    .foregroundColor(i == lp.selected && lp.options.count > 1 ? .white : .primary)
+                                    .frame(width: w, height: CGFloat(key.frame.h) * scale * 0.9)
+                                    .background(RoundedRectangle(cornerRadius: 6)
+                                        .fill(i == lp.selected && lp.options.count > 1 ? Color.accentColor : Color.clear))
+                            }
+                        }
+                        .environment(\.layoutDirection, lp.leftward ? .rightToLeft : .leftToRight)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.key(scheme)).shadow(radius: 2))
+                        .offset(x: CGFloat(key.frame.x) * scale - (lp.leftward ? w * (n - 1) : 0),
+                                y: CGFloat(key.frame.y - key.frame.h) * scale)
+                        .allowsHitTesting(false)
                     }
                 }
                 .frame(width: geo.size.width, height: CGFloat(model.layout.height) * scale, alignment: .topLeading)
@@ -194,6 +206,8 @@ struct KeyCap: View {
     let key: Key
     let shift: InputEngine.Shift
     let scheme: ColorScheme
+    /// First long-press alternate, shown faintly in the corner.
+    var hint: String? = nil
 
     var body: some View {
         let special: Bool = {
@@ -203,6 +217,14 @@ struct KeyCap: View {
             .fill(special ? Palette.specialKey(scheme) : Palette.key(scheme))
             .shadow(color: .black.opacity(0.25), radius: 0, x: 0, y: 1)
             .overlay(Text(title).font(.system(size: fontSize)).foregroundColor(.primary))
+            .overlay(alignment: .topTrailing) {
+                if let hint {
+                    Text(shift == .off ? hint : hint.uppercased())
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .padding(.top, 2).padding(.trailing, 4)
+                }
+            }
             .padding(.horizontal, 3)
             .padding(.vertical, 5)
             .allowsHitTesting(false)

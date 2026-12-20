@@ -265,6 +265,23 @@ public final class InputEngine {
         onChange?()
     }
 
+    /// Replaces the character just typed, keeping its case: a quick second
+    /// tap turns "е" into "ё", "ь" into "ъ", "-" into "—".
+    public func replaceLastTyped(with c: Character) {
+        guard let last = context.last else { return }
+        output.deleteBackward()
+        if var r = correction, !r.typed.isEmpty { r.typed.removeLast(); correction = r }
+        output.insertText(last.isUppercase ? String(c).uppercased() : String(c))
+        if c.isLetter {
+            if correction != nil { correction?.typed += String(c).lowercased() }
+            updateCompletions()
+        } else {
+            clearSuggestions()
+            updateAutoShift()
+        }
+        onChange?()
+    }
+
     private func finishCorrection() {
         finishEdit()
         if let c = correction, c.typed.count >= 2, let last = c.failed.last {
