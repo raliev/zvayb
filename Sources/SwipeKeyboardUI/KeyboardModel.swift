@@ -11,6 +11,13 @@ public enum VoiceUIState: Equatable {
     case error(String)
 }
 
+public struct TrailPoint: Equatable {
+    public var p: Pt
+    public var time: TimeInterval
+    /// Seconds a trail point stays visible.
+    public static let lifetime: TimeInterval = 0.25
+}
+
 /// Glue between the SwiftUI view and InputEngine: languages, pages, gestures.
 /// Decoding runs off the main thread so a slow swipe never blocks the UI.
 public final class KeyboardModel: ObservableObject {
@@ -24,8 +31,9 @@ public final class KeyboardModel: ObservableObject {
     @Published public private(set) var shift: InputEngine.Shift = .once
     @Published public private(set) var suggestions: [String] = []
     @Published public private(set) var activeSuggestion: Int?
-    /// Current trajectory in layout units, for drawing the trail.
-    @Published public private(set) var trail: [Pt] = []
+    /// Recent part of the current trajectory (layout units, time), for drawing a
+    /// short fading trail: it only shows that a swipe is going on.
+    @Published public private(set) var trail: [TrailPoint] = []
     /// Last decode result with scores, for debug views.
     @Published public private(set) var lastCandidates: [SwipeCandidate] = []
     @Published public private(set) var lastDecodeMs: Double = 0
@@ -76,6 +84,18 @@ public final class KeyboardModel: ObservableObject {
     private var slowDecodes = 0
     private static let slowDecodeMs = 250.0
 
+    // MARK: Experimental phrase mode
+
+    /// One swipe spells several words; the finger isn't lifted between them.
+    @Published public var phraseMode: Bool {
+        didSet { UserDefaults.standard.set(phraseMode, forKey: Self.phraseModeDefaultsKey) }
+    }
+    /// Phrase decoders per language id, created on first use. Only touched on the decode queue.
+    private var phraseDecoders: [String: PhraseDecoder] = [:]
+    /// The last swipe was decoded as a phrase: corrections of it don't teach single-word swipes.
+    private var lastSwipeWasPhrase = false
+    private static let phraseModeDefaultsKey = "keyboard.phraseMode"
+
     /// How this user swipes words the decoder got wrong (learned from corrections), per language.
     /// Set by the host; nil disables learning.
     public var personalSwipes: [String: PersonalSwipes] = [:]
@@ -94,13 +114,19 @@ public final class KeyboardModel: ObservableObject {
         let index = packs.firstIndex { $0.language.id == saved } ?? 0
         self.languageIndex = index
         self.layout = packs[index].layout
+        self.phraseMode = UserDefaults.standard.bool(forKey: Self.phraseModeDefaultsKey)
         self.engine = InputEngine(output: output, lexicon: packs[index].lexicon)
         engine.languageID = packs[index].language.id
         engine.onChange = { [weak self] in self?.sync() }
         engine.onSwipeCorrected = { [weak self] points, word in
-            guard let self, let store = self.personalSwipes[self.language.id] else { return }
-            store.add(word: word, points: points)
+            guard let self, !self.lastSwipeWasPhrase, let store = self.personalSwipes[self.language.id] else { return }
+            if self.engine.adaptiveLearning { store.learn(word: word, points: points) } else { store.add(word: word, points: points) }
             self.onDiagnostics?("learned swipe for «\(word)» (\(store.count) remembered)")
+        }
+        engine.onSwipeConfirmed = { [weak self] points, word in
+            guard let self, self.engine.adaptiveLearning, !self.lastSwipeWasPhrase,
+                  let store = self.personalSwipes[self.language.id] else { return }
+            store.confirm(word: word, points: points)
         }
         sync()
     }
@@ -188,10 +214,15 @@ public final class KeyboardModel: ObservableObject {
             } else if page == .letters, t.key.isLetter, p.dist(start) >= swipeStart,
                       !touches.contains(where: { $0.key != id && $0.value.isActiveTap }) {
                 t.mode = .swipe
-                trail = t.points
+                let now = Date().timeIntervalSinceReferenceDate
+                trail = t.points.map { TrailPoint(p: $0, time: now) }
             }
         case .swipe:
-            trail.append(p)
+            let now = Date().timeIntervalSinceReferenceDate
+            trail.append(TrailPoint(p: p, time: now))
+            if let i = trail.firstIndex(where: { now - $0.time < TrailPoint.lifetime }), i > 1 {
+                trail.removeFirst(i - 1)   // keep one older point so the tail starts smoothly
+            }
         default:
             break
         }
@@ -310,6 +341,8 @@ public final class KeyboardModel: ObservableObject {
     }
 
     private func decodeSwipe(_ points: [Pt]) {
+        if phraseMode { decodePhrase(points); return }
+        lastSwipeWasPhrase = false
         let index = languageIndex
         let decoder = decoderOverrides[packs[index].language.id] ?? packs[index].decoder
         let overridden = decoderOverrides[packs[index].language.id] != nil
@@ -341,6 +374,60 @@ public final class KeyboardModel: ObservableObject {
                 self.engine.swipe(points: points, candidates: candidates)
             }
         }
+    }
+
+    private func decodePhrase(_ points: [Pt]) {
+        let index = languageIndex
+        let pack = packs[index]
+        let scorer = contextScorer
+        let context = engine.contextBeforeCursor
+        queue.async { [weak self] in
+            guard let self, let decoder = self.phraseDecoder(for: pack) else { return }
+            let t = Date()
+            var hyps = decoder.decode(points, previousWord: PhraseDecoder.previousWord(in: context))
+            let ms = Date().timeIntervalSince(t) * 1000
+            var lmMs: Double = 0
+            if let scorer, hyps.count > 1 {
+                let t2 = Date()
+                hyps = PhraseRescore.apply(hyps, scorer: scorer, context: context, top: 10)
+                lmMs = Date().timeIntervalSince(t2) * 1000
+            }
+            // The engine inserts a phrase like a word; backspace removes it whole.
+            let candidates = hyps.prefix(8).enumerated().map { i, h in
+                SwipeCandidate(word: h.text, score: -Float(i), distance: h.geo, logFreq: 0,
+                               isKnown: h.words.allSatisfy(\.isKnown))
+            }
+            let words = hyps.first?.words.count ?? 0
+            DispatchQueue.main.async {
+                guard self.languageIndex == index else { return }
+                self.onDiagnostics?(String(format: "phrase: %d words, decode %.0f ms, context %.0f ms", words, ms, lmMs))
+                self.lastCandidates = candidates
+                self.lastDecodeMs = ms
+                self.lastSwipeWasPhrase = true
+                self.engine.swipe(points: points, candidates: candidates)
+            }
+        }
+    }
+
+    /// Call on the decode queue only.
+    private func phraseDecoder(for pack: LanguagePack) -> PhraseDecoder? {
+        let beam = (pack.decoder as? HybridDecoder)?.beam ?? (pack.decoder as? BeamDecoder)
+        guard let beam else { return nil }
+        let decoder = phraseDecoders[pack.language.id] ?? {
+            var p = PhraseDecoder.Params()
+            // Fits a keyboard extension's memory: ~20 words per swipe at most.
+            p.beamKnown = 200
+            p.beamFree = 100
+            p.maxPoints = 800
+            let d = PhraseDecoder(model: beam.model, layout: pack.layout,
+                                  bigram: BigramModel.bundled(pack.language), params: p)
+            phraseDecoders[pack.language.id] = d
+            return d
+        }()
+        // Follow the user's tuning of the word decoder.
+        decoder.params.passRadius = beam.params.passRadius
+        decoder.params.oovPenalty = beam.params.oovPenalty
+        return decoder
     }
 
     private func noteDecodeTiming(_ ms: Double) {

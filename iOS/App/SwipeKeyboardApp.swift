@@ -188,6 +188,7 @@ struct ExperimentalSection: View {
     @State private var contextModel = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.contextModelKey) ?? false
     @State private var neuralDecoder = VoiceBridge.sharedDefaults?.bool(forKey: VoiceBridge.neuralDecoderKey) ?? false
     @State private var learn = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.personalSwipesKey) as? Bool ?? true
+    @State private var adaptive = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.adaptiveLearningKey) as? Bool ?? true
 
     private func installed(_ path: String) -> Bool {
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
@@ -216,6 +217,12 @@ struct ExperimentalSection: View {
                     VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.personalSwipesKey)
                     VoiceBridge.settingsChanged()
                 }
+            Toggle("Learn from retries and fixes", isOn: $adaptive)
+                .disabled(!learn)
+                .onChange(of: adaptive) {
+                    VoiceBridge.sharedDefaults?.set($0, forKey: VoiceBridge.adaptiveLearningKey)
+                    VoiceBridge.settingsChanged()
+                }
             Button("Forget learned swipes", role: .destructive) {
                 for id in ["ru", "en"] {
                     if let url = VoiceBridge.personalSwipesURL(language: id) { try? FileManager.default.removeItem(at: url) }
@@ -231,7 +238,7 @@ struct ExperimentalSection: View {
         } header: {
             Text("Experimental")
         } footer: {
-            Text("“Learn from corrections”: when you delete a swiped word and type the right one (or pick it from the suggestions), the keyboard remembers how you swipe that word. The context model picks words using the previous words; the neural decoder understands sloppy swipes better. If the keyboard becomes slow or disappears, turn them off. They also switch themselves off until the keyboard restarts when memory is low or they are too slow." + missing)
+            Text("“Learn from corrections”: when you delete a swiped word and type the right one (or pick it from the suggestions), the keyboard remembers how you swipe that word. “Learn from retries and fixes”: also when you delete a swipe and swipe the word again until it comes out right, or fix the ending of a swiped word; a remembered swipe loses weight when you choose another word for it. The context model picks words using the previous words; the neural decoder understands sloppy swipes better. If the keyboard becomes slow or disappears, turn them off. They also switch themselves off until the keyboard restarts when memory is low or they are too slow." + missing)
         }
     }
 }

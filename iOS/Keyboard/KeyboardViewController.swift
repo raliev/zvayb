@@ -59,6 +59,8 @@ final class KeyboardViewController: UIInputViewController {
         guard let model else { return }
         let d = VoiceBridge.sharedDefaults
         model.tuning = DecoderTuning.load(from: d)
+        model.engine.spaceBeforeTapAfterSwipe = d?.object(forKey: VoiceBridge.spaceAfterSwipeKey) as? Bool ?? true
+        model.engine.adaptiveLearning = d?.object(forKey: VoiceBridge.adaptiveLearningKey) as? Bool ?? true
         journalEnabled = d?.object(forKey: VoiceBridge.swipeLogKey) as? Bool ?? true
         journalLimit = d?.object(forKey: VoiceBridge.swipeLogLimitKey) as? Int ?? VoiceBridge.defaultSwipeLogLimit
         updateContextModel()

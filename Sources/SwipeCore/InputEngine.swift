@@ -66,11 +66,41 @@ public final class InputEngine {
     public var onSwipeCommitted: ((SwipeSample) -> Void)?
     /// A swipe and the word the user actually meant: a lower suggestion was
     /// picked, or the swiped word was deleted and the word typed by taps.
+    /// With `adaptiveLearning` also: deleted swipes followed by a kept swipe of
+    /// a similar shape, and a kept word whose ending was then fixed.
     public var onSwipeCorrected: ((_ points: [Pt], _ word: String) -> Void)?
-    /// Swipe deleted with backspace; letters typed afterwards may name the intended word.
-    private var correction: (points: [Pt], typed: String)?
+    /// A swipe whose first suggestion was kept as is.
+    public var onSwipeConfirmed: ((_ points: [Pt], _ word: String) -> Void)?
+    /// Learn from retried swipes and from fixed endings (see `onSwipeCorrected`).
+    public var adaptiveLearning = true
+
+    /// Swipes deleted with backspace in a row (only the last without
+    /// `adaptiveLearning`); the next kept swipe or the letters typed afterwards
+    /// may name the intended word.
+    private struct Correction {
+        var failed: [[Pt]]
+        var typed = ""
+        var date = Date()
+    }
+    private var correction: Correction?
+    /// A kept swipe whose word may still be fixed in place: "сделал " ⌫⌫ "ла" → "сделала".
+    private struct EditWatch {
+        var points: [Pt]
+        var word: String
+        /// Text before the word (its last 40 characters).
+        var anchor: String
+        /// The anchor is all the text before the word.
+        var whole: Bool
+        var date = Date()
+    }
+    private var editWatch: EditWatch?
+    /// How long after a swipe a retry or an edit still counts as correcting it.
+    private let correctionWindow: TimeInterval = 60
     /// Language id recorded in swipe samples.
     public var languageID = ""
+    /// A letter tapped right after a swiped word starts a new word: the space
+    /// a following swipe would add is inserted first ("сегодня" + н е → "сегодня не").
+    public var spaceBeforeTapAfterSwipe = true
 
     private let output: TextOutput
     /// Word list for tap completions; replaced when the language changes.
@@ -142,12 +172,20 @@ public final class InputEngine {
             for _ in 0..<p.inserted.count { output.deleteBackward() }
             pending = nil
             report(p, .deleted)
-            correction = (p.points, "")
+            if adaptiveLearning, var c = correction, c.typed.isEmpty, Date().timeIntervalSince(c.date) < correctionWindow {
+                c.failed = Array((c.failed + [p.points]).suffix(5))
+                c.date = Date()
+                correction = c
+            } else {
+                correction = Correction(failed: [p.points])
+            }
             clearSuggestions()
         } else {
             commitPending()
             output.deleteBackward()
-            if let c = correction { correction = c.typed.isEmpty ? nil : (c.points, String(c.typed.dropLast())) }
+            if var c = correction {
+                if c.typed.isEmpty { correction = nil } else { c.typed.removeLast(); correction = c }
+            }
             updateCompletions()
         }
         updateAutoShift()
@@ -157,7 +195,9 @@ public final class InputEngine {
 
     public func swipe(points: [Pt], candidates: [SwipeCandidate]) {
         commitPending()
-        correction = nil
+        finishEdit()
+        // Swiping again right after deleting a swipe is a retry; anything typed in between ends it.
+        if !adaptiveLearning || correction?.typed.isEmpty != true { correction = nil }
         guard let best = candidates.first else { onChange?(); return }
 
         let ctx = context
@@ -194,7 +234,10 @@ public final class InputEngine {
             let partial = currentPartialWord()
             for _ in 0..<partial.count { output.deleteBackward() }
             let casing: Casing = partial.first?.isUppercase == true ? .capitalized : .lower
-            output.insertText(apply(casing, word) + " ")
+            output.insertText(apply(casing, word))
+            if var c = correction { c.typed = word.lowercased(); correction = c }
+            finishCorrection()
+            output.insertText(" ")
             clearSuggestions()
             updateAutoShift()
         }
@@ -203,8 +246,9 @@ public final class InputEngine {
 
     /// Types a letter, applying shift (also used for long-press alternates like "ё").
     public func typeLetter(_ c: Character) {
+        if spaceBeforeTapAfterSwipe, let p = pending, context.hasSuffix(p.inserted) { output.insertText(" ") }
         commitPending()
-        if let corr = correction { correction = (corr.points, corr.typed + String(c).lowercased()) }
+        if correction != nil { correction?.typed += String(c).lowercased() }
         output.insertText(shift == .off ? String(c) : String(c).uppercased())
         if shift == .once { shift = .off }
         updateCompletions()
@@ -222,8 +266,32 @@ public final class InputEngine {
     }
 
     private func finishCorrection() {
-        if let c = correction, c.typed.count >= 2 { onSwipeCorrected?(c.points, c.typed) }
+        finishEdit()
+        if let c = correction, c.typed.count >= 2, let last = c.failed.last {
+            // Earlier deleted swipes count only if shaped like the last one (not a change of mind).
+            for f in c.failed where f == last || PersonalSwipes.similar(f, last) { onSwipeCorrected?(f, c.typed) }
+        }
         correction = nil
+    }
+
+    /// The word before the cursor completes: if it replaces a recently kept
+    /// swipe in place and shares its beginning, that swipe meant this word.
+    /// Keeps watching while the word is still unchanged.
+    private func finishEdit() {
+        guard let w = editWatch else { return }
+        let ctx = context
+        let word = currentPartialWord()
+        let before = ctx.dropLast(word.count)
+        guard Date().timeIntervalSince(w.date) < correctionWindow, w.whole ? before == w.anchor : before.hasSuffix(w.anchor),
+              word.count >= 2 else {
+            editWatch = nil
+            return
+        }
+        let lower = word.lowercased()
+        guard lower != w.word else { return }
+        editWatch = nil
+        let shared = zip(lower, w.word).prefix { $0 == $1 }.count
+        if shared >= 2, shared * 2 >= w.word.count { onSwipeCorrected?(w.points, lower) }
     }
 
     /// Sets the shift state directly, e.g. for shift held together with a letter.
@@ -260,14 +328,26 @@ public final class InputEngine {
     public func commitPending() {
         guard let p = pending else { return }
         pending = nil
-        report(p, context.hasSuffix(p.inserted) ? .kept : .edited)
+        let kept = context.hasSuffix(p.inserted)
+        report(p, kept ? .kept : .edited)
+        guard adaptiveLearning, kept else { return }
+        let word = p.spaced ? String(p.inserted.dropFirst()) : p.inserted
+        let before = context.dropLast(word.count)
+        editWatch = EditWatch(points: p.points, word: word.lowercased(),
+                              anchor: String(before.suffix(40)), whole: before.count <= 40)
     }
 
     private func report(_ p: PendingSwipe, _ outcome: SwipeSample.Outcome) {
         let word = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
         onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates, outcome: outcome,
                                       chosen: p.chosen, language: languageID, context: p.context, date: p.date))
-        if outcome == .kept, p.chosen > 0 { onSwipeCorrected?(p.points, word) }
+        guard outcome != .deleted else { return }
+        if outcome == .kept { p.chosen > 0 ? onSwipeCorrected?(p.points, word) : onSwipeConfirmed?(p.points, word) }
+        // A kept retry names what the deleted swipes before it meant.
+        if let c = correction, c.typed.isEmpty, outcome == .kept {
+            for f in c.failed where PersonalSwipes.similar(f, p.points) { onSwipeCorrected?(f, word) }
+        }
+        correction = nil
     }
 
     // MARK: Helpers

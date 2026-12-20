@@ -14,6 +14,8 @@ let package = Package(
         .library(name: "SwipeLM", targets: ["SwipeLM"]),
         .executable(name: "SwipeDemoMac", targets: ["SwipeDemoMac"]),
         .executable(name: "swipe-eval", targets: ["swipe-eval"]),
+        .executable(name: "swipe-twins", targets: ["swipe-twins"]),
+        .executable(name: "swipe-phrase", targets: ["swipe-phrase"]),
     ],
     targets: [
         .target(name: "SwipeCore", resources: [
@@ -22,6 +24,7 @@ let package = Package(
             .copy("Resources/en_words.txt"), .copy("Resources/en_dawg.bin"),
             .copy("Resources/en_freq.bin"), .copy("Resources/en_charlm.bin"),
             .copy("Resources/en_variants.txt"), .copy("Resources/ru_variants.txt"),
+            .copy("Resources/ru_bigram.bin"), .copy("Resources/en_bigram.bin"),
         ]),
         // Optional on-device context model (Core ML); model files are installed separately.
         .target(name: "SwipeLM", dependencies: ["SwipeCore"]),
@@ -30,6 +33,8 @@ let package = Package(
         .target(name: "SwipeKeyboardUI", dependencies: ["SwipeCore"], resources: [.process("Resources")]),
         .executableTarget(name: "SwipeDemoMac", dependencies: ["SwipeCore", "SwipeKeyboardUI", "SwipeLM"]),
         .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore", "SwipeLM"]),
+        .executableTarget(name: "swipe-twins", dependencies: ["SwipeCore", "SwipeLM"]),
+        .executableTarget(name: "swipe-phrase", dependencies: ["SwipeCore", "SwipeLM"]),
         .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore", "SwipeKeyboardUI"]),
     ]
 )

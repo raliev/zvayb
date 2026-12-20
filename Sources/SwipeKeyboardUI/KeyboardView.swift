@@ -65,6 +65,7 @@ struct SuggestionBar: View {
                         ToolButton(symbol: "mic.slash") { model.onVoiceRelease?() }
                     }
                 }
+                PhraseToggle(isOn: $model.phraseMode)
                 suggestionsRow
                 if model.voiceEnabled {
                     ToolButton(symbol: "camera.viewfinder") { model.onVoiceStart?(true) }
@@ -77,11 +78,15 @@ struct SuggestionBar: View {
         HStack(spacing: 0) {
             ForEach(Array(model.suggestions.prefix(3).enumerated()), id: \.offset) { i, word in
                 if i > 0 { Divider().padding(.vertical, 8) }
+                // Phrases get a smaller font and two lines.
+                let phrase = word.contains(" ")
                 Button { model.selectSuggestion(at: i) } label: {
                     Text(word)
-                        .font(.system(size: 17, weight: i == model.activeSuggestion ? .semibold : .regular))
+                        .font(.system(size: phrase ? 13 : 17, weight: i == model.activeSuggestion ? .semibold : .regular))
                         .italic(model.isGuessed(word))
-                        .lineLimit(1)
+                        .lineLimit(phrase ? 2 : 1)
+                        .minimumScaleFactor(phrase ? 0.7 : 1)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
@@ -90,6 +95,26 @@ struct SuggestionBar: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
+    }
+}
+
+/// Experimental phrase mode on/off.
+struct PhraseToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Text(verbatim: "PHRASE")
+                .font(.system(size: 10, weight: .bold))
+                .padding(.horizontal, 5).padding(.vertical, 4)
+                .foregroundColor(isOn ? .white : .secondary)
+                .background(RoundedRectangle(cornerRadius: 5).fill(isOn ? Color.accentColor : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(isOn ? Color.accentColor : Color.secondary, lineWidth: 1))
+                .frame(height: 40)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -200,18 +225,31 @@ struct KeyCap: View {
     }
 }
 
+/// A short comet tail behind the finger that fades within a fraction of a
+/// second, also while the finger rests, so the keys stay visible.
 struct Trail: View {
-    let points: [Pt]
+    let points: [TrailPoint]
     let scale: CGFloat
 
     var body: some View {
-        Path { path in
-            guard let first = points.first else { return }
-            path.move(to: CGPoint(x: CGFloat(first.x) * scale, y: CGFloat(first.y) * scale))
-            for p in points.dropFirst() { path.addLine(to: CGPoint(x: CGFloat(p.x) * scale, y: CGFloat(p.y) * scale)) }
+        if points.count >= 2 {
+            TimelineView(.animation) { timeline in
+                let now = timeline.date.timeIntervalSinceReferenceDate
+                Canvas { ctx, _ in
+                    for i in 1..<points.count {
+                        let age = now - points[i].time
+                        guard age < TrailPoint.lifetime else { continue }
+                        let k = CGFloat(1 - age / TrailPoint.lifetime)
+                        var seg = Path()
+                        seg.move(to: CGPoint(x: CGFloat(points[i - 1].p.x) * scale, y: CGFloat(points[i - 1].p.y) * scale))
+                        seg.addLine(to: CGPoint(x: CGFloat(points[i].p.x) * scale, y: CGFloat(points[i].p.y) * scale))
+                        ctx.stroke(seg, with: .color(Color.accentColor.opacity(0.6 * k)),
+                                   style: StrokeStyle(lineWidth: 2 + 4 * k, lineCap: .round))
+                    }
+                }
+            }
+            .allowsHitTesting(false)
         }
-        .stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-        .allowsHitTesting(false)
     }
 }
 

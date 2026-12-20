@@ -11,6 +11,7 @@ struct TuningView: View {
     @State private var journalLimit = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.swipeLogLimitKey) as? Int
         ?? VoiceBridge.defaultSwipeLogLimit
     @State private var journalCount = 0
+    @State private var spaceAfterSwipe = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.spaceAfterSwipeKey) as? Bool ?? true
     @State private var export: ExportFile?
     @State private var confirmClear = false
     @State private var text = ""
@@ -23,6 +24,14 @@ struct TuningView: View {
                 Text("Try it")
             } footer: {
                 Text("Changes apply immediately, so you can tune right here.")
+            }
+
+            Section {
+                Toggle("Space after swiped word", isOn: $spaceAfterSwipe)
+            } header: {
+                Text("Spaces")
+            } footer: {
+                Text("If you tap letters right after a swiped word, a space is inserted before them, as before the next swipe.")
             }
 
             Section {
@@ -81,6 +90,10 @@ struct TuningView: View {
         }
         .onChange(of: tuning) { t in
             t.save(to: VoiceBridge.sharedDefaults)
+            VoiceBridge.settingsChanged()
+        }
+        .onChange(of: spaceAfterSwipe) { on in
+            VoiceBridge.sharedDefaults?.set(on, forKey: VoiceBridge.spaceAfterSwipeKey)
             VoiceBridge.settingsChanged()
         }
         .onChange(of: journalOn) { on in
