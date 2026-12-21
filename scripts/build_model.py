@@ -8,6 +8,7 @@
   <lang>_charlm.bin    4-gram character model: "how Russian/English does this look",
                        used to rank prefixes and to spell words not in the dictionary
   <lang>_variants.txt  swiped key -> spellings: en "dont" -> "don't", ru "почемуто" -> "почему-то"
+  (ru_spelling.txt, which picks "ёлка" over "елка", is built afterwards by build_spelling.py)
 
 Usage: pip install -r scripts/requirements.txt
        scripts/build_model.py --lang ru [--freq ru_full.txt] [--forms oc_forms.txt] [--hyphen-freq words.txt]

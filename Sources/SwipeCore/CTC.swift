@@ -58,7 +58,8 @@ public enum CTC {
     }
 
     /// CTC prefix beam search constrained to the dictionary DAWG: finds the
-    /// words that best explain the emissions.
+    /// words that best explain the emissions. Letters sharing a key (ё on е,
+    /// ъ on ь) are read from that key's emission.
     public static func search(_ e: CTCEmissions, model: MorphModel, beam: Int = 32, perFrame: Int = 6,
                               limit: Int = 16) -> [Hit] {
         struct Beam { var blank: Float; var nonBlank: Float; var node: MorphModel.Node
@@ -69,7 +70,7 @@ public enum CTC {
         for t in 0..<e.frames {
             // Letters worth expanding at this frame.
             var top: [(Int, Float)] = []
-            for k in 0..<letters { top.append((k, e[t, k])) }
+            for k in 0..<letters where model.keyCode[k] == k { top.append((k, e[t, k])) }
             top.sort { $0.1 > $1.1 }
             let chars = top.prefix(perFrame).filter { $0.1 > -12 }
 
@@ -83,16 +84,19 @@ public enum CTC {
             let pBlank = e[t, e.blank]
             for (prefix, b) in beams {
                 add(prefix, node: b.node, blank: b.total + pBlank)
-                if let last = prefix.last {   // stay on the same letter
-                    add(prefix, node: b.node, nonBlank: b.nonBlank + e[t, last])
+                let lastKey = prefix.last.map { model.keyCode[$0] }
+                if let lastKey {   // stay on the same letter
+                    add(prefix, node: b.node, nonBlank: b.nonBlank + e[t, lastKey])
                 }
-                for (c, lp) in chars {
-                    guard let child = model.child(b.node, c) else { continue }
-                    let extended = prefix + [c]
-                    if c == prefix.last {
-                        add(extended, node: child, nonBlank: b.blank + lp)   // double letter needs a blank between
-                    } else {
-                        add(extended, node: child, nonBlank: b.total + lp)
+                for (k, lp) in chars {
+                    for c in [k] + (model.twins[k] ?? []) {
+                        guard let child = model.child(b.node, c) else { continue }
+                        let extended = prefix + [c]
+                        if k == lastKey {
+                            add(extended, node: child, nonBlank: b.blank + lp)   // double letter needs a blank between
+                        } else {
+                            add(extended, node: child, nonBlank: b.total + lp)
+                        }
                     }
                 }
             }
@@ -152,7 +156,8 @@ public final class NeuralDecoder: SwipeDecoder, @unchecked Sendable {
 
         var out: [SwipeCandidate] = []
         for (word, isKnown) in known {
-            let codes = word.lowercased().compactMap { model.code($0) }
+            // The encoder never learned ё and ъ apart from the keys they're typed on.
+            let codes = word.lowercased().compactMap { model.code($0) }.map { model.keyCode[$0] }
             guard codes.count >= 2 else { continue }
             let ctc = CTC.logProb(e, codes: codes)
             guard ctc > -.infinity else { continue }
@@ -166,6 +171,6 @@ public final class NeuralDecoder: SwipeDecoder, @unchecked Sendable {
             out.append(SwipeCandidate(word: word, score: -cost + language, distance: cost, logFreq: language, isKnown: isKnown))
         }
         out.sort { $0.score > $1.score }
-        return Array(out.prefix(limit))
+        return model.preferredSpellings(out, limit: limit)
     }
 }

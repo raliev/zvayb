@@ -29,7 +29,7 @@ final class SwipeCoreTests: XCTestCase {
     func testAliasesShareKeys() {
         let l = KeyboardLayout.russian
         XCTAssertEqual(l.keyIndex(for: "ё"), l.keyIndex(for: "е"))
-        XCTAssertEqual(l.keyIndex(for: "ъ"), l.keyIndex(for: "х"))
+        XCTAssertEqual(l.keyIndex(for: "ъ"), l.keyIndex(for: "ь"))
     }
 
     func testPhraseDecoderSplitsOneSwipeIntoWords() throws {
@@ -240,7 +240,7 @@ final class BeamDecoderTests: XCTestCase {
     }
 
     func testRareDictionaryWord() {
-        XCTAssertEqual(Self.decoder.decode(path("сложносочиненное"), limit: 3).first?.word, "сложносочиненное")
+        XCTAssertEqual(Self.decoder.decode(path("сложносочиненное"), limit: 3).first?.word, "сложносочинённое")
     }
 
     func testCommonWord() {
@@ -253,6 +253,19 @@ final class BeamDecoderTests: XCTestCase {
             XCTAssertEqual(res.first, w)
             XCTAssertFalse(res.contains(w.replacingOccurrences(of: "-", with: "")))
         }
+    }
+
+    func testSharedKeySpellings() {
+        // ё is swiped through е and ъ through ь; the proper spelling is offered once.
+        for (swiped, word) in [("елка", "ёлка"), ("еще", "ещё"), ("сьедать", "съедать"), ("подьезд", "подъезд")] {
+            let res = Self.decoder.decode(path(swiped), limit: 5).map(\.word)
+            XCTAssertEqual(res.first, word)
+            XCTAssertFalse(res.contains(swiped))
+        }
+        // A plain spelling that is a word of its own stays next to its twin.
+        let res = Self.decoder.decode(path("все"), limit: 5).map(\.word)
+        XCTAssertTrue(res.contains("все") && res.contains("всё"))
+        XCTAssertEqual(Self.decoder.model.preferredSpelling("небо"), "небо")
     }
 
     func testSpellsWithoutDictionary() {

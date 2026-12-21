@@ -392,7 +392,7 @@ public final class PhraseDecoder: @unchecked Sendable {
                 guard let last = letters.last else { return }
                 let raw = String(letters.map { d.model.alphabet[Int($0.code)] })
                 let c = closeCost(last)
-                out.append(PhraseWord(text: d.model.variants[raw]?.first ?? raw, isKnown: c?.known ?? false,
+                out.append(PhraseWord(text: d.model.variants[raw]?.first ?? d.model.preferredSpelling(raw), isKnown: c?.known ?? false,
                                       cost: c?.cost ?? 0, start: letters[0].j, end: last.j))
                 letters = []
             }

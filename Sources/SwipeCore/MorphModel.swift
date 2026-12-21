@@ -40,6 +40,14 @@ public final class MorphModel: @unchecked Sendable {
     let symbols: Int
     /// Swiped key -> spellings, for words the keyboard can't spell directly ("dont" -> "don't").
     public let variants: [String: [String]]
+    /// Letter code -> codes of the letters sharing its key and spelled differently (е -> ё, ь -> ъ).
+    public let twins: [Int: [Int]]
+    /// Letter code -> the letter whose key it is typed on (ё -> е, ъ -> ь; others map to themselves).
+    public let keyCode: [Int]
+    /// From `<id>_spelling.txt` (scripts/build_spelling.py): е/ь spellings that are words
+    /// of their own ("все" next to "всё"), and ё/ъ spellings that are only typos ("ёще").
+    private let plainWords: Set<String>
+    private let dubiousWords: Set<String>
 
     private let dawgFile: MappedFile
     private let edges: UnsafePointer<UInt32>
@@ -79,6 +87,26 @@ public final class MorphModel: @unchecked Sendable {
             }
         }
         self.variants = variants
+
+        var plain = Set<String>(), dubious = Set<String>()
+        if let text = try? String(contentsOf: directory.appendingPathComponent("\(id)_spelling.txt"), encoding: .utf8) {
+            for line in text.split(separator: "\n") {
+                let parts = line.split(separator: "\t")
+                guard parts.count == 2 else { continue }
+                if parts[1] == "plain" { plain.insert(String(parts[0])) } else { dubious.insert(String(parts[0])) }
+            }
+        }
+        plainWords = plain
+        dubiousWords = dubious
+        var twins: [Int: [Int]] = [:]
+        var keyCode = Array(0..<language.alphabet.count)
+        for (twin, base) in [("ё", "е"), ("ъ", "ь")] as [(Character, Character)] {
+            guard let t = codes[twin], let b = codes[base] else { continue }
+            twins[b, default: []].append(t)
+            keyCode[t] = b
+        }
+        self.twins = twins
+        self.keyCode = keyCode
     }
 
     public static func bundled(_ language: Language) throws -> MorphModel {
@@ -139,6 +167,57 @@ public final class MorphModel: @unchecked Sendable {
         var h: UInt64 = 0xcbf29ce484222325
         for b in s.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
         return h
+    }
+
+    // MARK: Spelling twins
+
+    /// The spelling to offer for a word swiped through shared keys: "елка" -> "ёлка",
+    /// "еще" -> "ещё", "сьесть" -> "съесть". An е/ь spelling that is a word of its own
+    /// ("все", "небо") and a proper ё/ъ spelling stay as they are.
+    public func preferredSpelling(_ word: String) -> String {
+        guard !twins.isEmpty, !plainWords.contains(word) else { return word }
+        let codes = word.compactMap { code($0) }
+        guard codes.count == word.count, !codes.isEmpty else { return word }
+        let hasTwin = codes.contains { keyCode[$0] != $0 }
+        if hasTwin && !dubiousWords.contains(word) { return word }
+
+        // The most frequent proper ё/ъ spelling sharing the word's keys; a typo
+        // like "ешё" falls back to the plain spelling when there is none.
+        var best: (word: String, cost: Float)?
+        var plain: String?
+        func visit(_ node: Node, _ i: Int, _ path: [Int], _ special: Bool) {
+            if i == codes.count {
+                guard node.isFinal else { return }
+                let w = String(path.map { alphabet[$0] })
+                if !special { plain = w; return }
+                guard !dubiousWords.contains(w) else { return }
+                let cost = wordCost(w) ?? .infinity
+                if best == nil || cost < best!.cost { best = (w, cost) }
+                return
+            }
+            let base = keyCode[codes[i]]
+            for c in [base] + (twins[base] ?? []) {
+                guard let next = child(node, c) else { continue }
+                visit(next, i + 1, path + [c], special || c != base)
+            }
+        }
+        visit(root, 0, [], false)
+        return best?.word ?? (hasTwin ? plain : nil) ?? word
+    }
+
+    /// Candidates with `preferredSpelling` applied; a spelling already offered
+    /// higher up absorbs its twins.
+    public func preferredSpellings(_ candidates: [SwipeCandidate], limit: Int = .max) -> [SwipeCandidate] {
+        guard !twins.isEmpty else { return Array(candidates.prefix(limit)) }
+        var seen = Set<String>()
+        var out: [SwipeCandidate] = []
+        for c in candidates where out.count < limit {
+            let w = preferredSpelling(c.word)
+            guard seen.insert(w).inserted else { continue }
+            out.append(w == c.word ? c : SwipeCandidate(word: w, score: c.score, distance: c.distance,
+                                                         logFreq: c.logFreq, isKnown: true))
+        }
+        return out
     }
 
     // MARK: Character model

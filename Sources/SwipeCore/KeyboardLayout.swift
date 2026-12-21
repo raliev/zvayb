@@ -45,7 +45,7 @@ public struct KeyboardLayout: Sendable {
     public let keys: [Key]
     public let width: Float
     public let height: Float
-    /// Letter that a dictionary character is swiped through (ё -> е, ъ -> х).
+    /// Letter that a dictionary character is swiped through (ё -> е, ъ -> ь).
     private let letterKey: [Character: Int]
 
     public init(rows: [[(KeyKind, Float)]], rowHeight: Float, aliases: [Character: Character] = [:]) {
@@ -120,7 +120,7 @@ public struct KeyboardLayout: Sendable {
             letterBottomRow(next: "EN", space: "пробел"),
         ],
         rowHeight: rowHeight,
-        aliases: ["ё": "е", "ъ": "х"]
+        aliases: ["ё": "е", "ъ": "ь"]   // ъ is the long press of ь
     )
 
     /// QWERTY with 10 keys per row stretched to the same 11-unit width.

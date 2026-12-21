@@ -431,6 +431,8 @@ public final class KeyboardModel: ObservableObject {
             if let retry, let beam = Self.beam(of: pack.decoder) {
                 candidates = RetryFusion.apply(candidates, points: points, retry: retry, beam: beam)
             }
+            // Learned or retried words can bring back "еще" next to "ещё".
+            if let model = Self.beam(of: pack.decoder)?.model { candidates = model.preferredSpellings(candidates) }
             let ms = Date().timeIntervalSince(t) * 1000
             var lmMs: Double = 0
             if let scorer, candidates.count > 1 {

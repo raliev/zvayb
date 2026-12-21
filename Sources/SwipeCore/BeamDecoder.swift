@@ -237,13 +237,15 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
             }
             out.sort { $0.score > $1.score }
             // Keep at most two made-up spellings so dictionary words stay visible.
+            // "елка" and "ёлка" are one swipe, offered once by the proper spelling;
+            // twins merged that way leave room, so collect spares.
             var result: [SwipeCandidate] = []
             var freeCount = 0
-            for c in out where result.count < limit {
+            for c in out where result.count < 2 * limit {
                 if !c.isKnown { if freeCount == 2 { continue }; freeCount += 1 }
                 result.append(c)
             }
-            return result
+            return d.model.preferredSpellings(result, limit: limit)
         }
 
         func mix(_ h: UInt64, _ code: Int) -> UInt64 { (h ^ UInt64(code + 1)) &* 0x100000001b3 }
@@ -319,8 +321,7 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
                 let key = word(idx)
                 // "dont" is how "don't" is swiped; emit the real spellings.
                 for w in d.model.variants[key] ?? [key] {
-                    var wc = d.model.wordCost(w.lowercased()) ?? d.model.wordCost(key) ?? p.unknownWordCost
-                    if wc == p.unknownWordCost && w.contains("ё") { wc += 0.5 }   // prefer е spelling on ties
+                    let wc = d.model.wordCost(w.lowercased()) ?? d.model.wordCost(key) ?? p.unknownWordCost
                     let total = geo + p.wordWeight * wc
                     if total < known[w] ?? .infinity { known[w] = total; geometry[w] = geo }
                 }

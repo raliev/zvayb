@@ -236,6 +236,6 @@ public final class HybridDecoder: SwipeDecoder, @unchecked Sendable {
                                       logFreq: m.logFreq, isKnown: true), at: slot)
             slot += 1
         }
-        return Array(out.prefix(limit))
+        return beam.model.preferredSpellings(out, limit: limit)
     }
 }
