@@ -41,14 +41,17 @@ public struct DecoderTuning: Codable, Equatable, Sendable {
     }
 
     /// Updates the decoder's parameters. Call on the queue that runs decode().
-    public func apply(to decoder: SwipeDecoder) {
+    /// `tempo` scales the language side for one swipe (see `SwipeTempo`).
+    public func apply(to decoder: SwipeDecoder, tempo: SwipeTempo.Adjustment = .neutral) {
         if let hybrid = decoder as? HybridDecoder {
             hybrid.params.leadMargin = leadMargin
-            apply(to: hybrid.beam)
+            hybrid.params.leadDistance = HybridDecoder.Params().leadDistance * tempo.leadDistance
+            apply(to: hybrid.beam, tempo: tempo)
         } else if let beam = decoder as? BeamDecoder {
             beam.params.passRadius = passRadius
-            beam.params.oovPenalty = oovPenalty
-            beam.params.wordWeight = wordWeight
+            beam.params.oovPenalty = oovPenalty * tempo.oovPenalty
+            beam.params.wordWeight = wordWeight * tempo.language
+            beam.params.charWeight = BeamDecoder.Params().charWeight * tempo.language
         }
     }
 

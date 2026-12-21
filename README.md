@@ -30,6 +30,12 @@ macOS demo app, a command-line evaluation tool, and the iOS keyboard extension.
 - **Learning from corrections.** If you delete a swiped word and type the
   right one, or pick a lower suggestion, the keyboard remembers how you swipe
   that word.
+- **Retries are decoded together.** Delete a swiped word and swipe again:
+  the new swipe is decoded together with the deleted one, and the deleted
+  word is no longer offered first.
+- **Swipe speed as a "literal ↔ dictionary" knob.** A slow, careful swipe is
+  read letter by letter, so surnames and words missing from the dictionary
+  come through; a fast one leans on the dictionary harder.
 - **Experimental models** that you switch on in the app: a neural swipe
   encoder (CTC) and a context model that re-ranks candidates by the preceding
   words. Each one switches itself off if it is slow or memory gets tight.
@@ -99,6 +105,33 @@ remembered one boosts that word. In the author's own swipe log, two swipes of
 the same word differ by 0.42 on average, and different words by more than 1.2
 in 99% of pairs. Only corrections are learned, so the decoder's own mistakes
 are never reinforced.
+
+### Retries (`RetryFusion`)
+
+Other keyboards decode a retried swipe from scratch and often return the same
+wrong word. Here `InputEngine` notices that backspace removed a swiped word
+and keeps the deleted attempts (up to 3, for 30 s, until anything else is
+typed). The next swipe, if shaped like them, is scored as
+`own cost + Σ 0.5·min(geometry on attempt − best on attempt, 8)`, using
+`BeamDecoder.geometry` on each earlier trajectory, which amounts to adding up
+two noisy observations of one word. Words the earlier attempts proposed are
+added to the pool, and the deleted words go to the end of the list.
+On synthetic swipes the decoder gets wrong (`swipe-eval --retry`), the second
+attempt decoded alone is right 40–57% of the time and repeats the same wrong
+word 35–49% of the time. Decoded together with the first, it is right 89–92%
+of the time; dropping the deleted word alone gives 79–86%. In 0.5% of cases
+the joint decode loses a word the second attempt alone got right.
+
+### Swipe speed (`SwipeTempo`)
+
+Resampling by distance throws time away, so speed is measured separately:
+key widths per second while the finger moves, compared with the user's own
+typical speed (a running geometric mean). Below 0.8× typical the language side
+weakens gradually, down to ×0.6 for the frequency and character models and
+×0.25 for the out-of-dictionary penalty at 0.5×. Above 1.3× it strengthens, up
+to ×1.2 and ×1.5 at 1.9×. On synthetic data (`swipe-eval --tempo`), surnames
+go from 62% to 70% top-1 when swiped slowly, and sloppy swipes from 63% to 65%
+when swiped fast.
 
 ### Input handling
 

@@ -94,6 +94,10 @@ public final class InputEngine {
         var date = Date()
     }
     private var editWatch: EditWatch?
+    /// Swipes deleted right away, while the next swipe may still retry the same word.
+    private var retry: (evidence: RetryEvidence, date: Date)?
+    /// How long after deleting a swipe the next one still counts as a retry.
+    private let retryWindow: TimeInterval = 30
     /// How long after a swipe a retry or an edit still counts as correcting it.
     private let correctionWindow: TimeInterval = 60
     /// Language id recorded in swipe samples.
@@ -105,12 +109,12 @@ public final class InputEngine {
     private let output: TextOutput
     /// Word list for tap completions; replaced when the language changes.
     public var lexicon: Lexicon {
-        didSet { commitPending(); clearSuggestions(); onChange?() }
+        didSet { commitPending(); retry = nil; clearSuggestions(); onChange?() }
     }
 
     private struct PendingSwipe {
         var points: [Pt]
-        var candidates: [String]
+        var candidates: [SwipeCandidate]
         var spaced: Bool
         var inserted: String
         var casing: Casing
@@ -142,12 +146,14 @@ public final class InputEngine {
             insertSymbol(c)
         case .space:
             commitPending()
+            retry = nil
             finishCorrection()
             output.insertText(" ")
             clearSuggestions()
             updateAutoShift()
         case .enter:
             commitPending()
+            retry = nil
             finishCorrection()
             output.insertText("\n")
             clearSuggestions()
@@ -172,6 +178,7 @@ public final class InputEngine {
             for _ in 0..<p.inserted.count { output.deleteBackward() }
             pending = nil
             report(p, .deleted)
+            noteRetry(p)
             if adaptiveLearning, var c = correction, c.typed.isEmpty, Date().timeIntervalSince(c.date) < correctionWindow {
                 c.failed = Array((c.failed + [p.points]).suffix(5))
                 c.date = Date()
@@ -182,6 +189,7 @@ public final class InputEngine {
             clearSuggestions()
         } else {
             commitPending()
+            retry = nil
             output.deleteBackward()
             if var c = correction {
                 if c.typed.isEmpty { correction = nil } else { c.typed.removeLast(); correction = c }
@@ -211,7 +219,7 @@ public final class InputEngine {
         output.insertText(text)
         if shift == .once { shift = .off }
 
-        pending = PendingSwipe(points: points, candidates: candidates.map(\.word),
+        pending = PendingSwipe(points: points, candidates: Array(candidates.prefix(8)),
                                spaced: spaced, inserted: text, casing: casing, context: String(ctx.suffix(80)))
         suggestions = Array(candidates.prefix(5).map(\.word))
         activeSuggestion = 0
@@ -248,6 +256,7 @@ public final class InputEngine {
     public func typeLetter(_ c: Character) {
         if spaceBeforeTapAfterSwipe, let p = pending, context.hasSuffix(p.inserted) { output.insertText(" ") }
         commitPending()
+        retry = nil
         if correction != nil { correction?.typed += String(c).lowercased() }
         output.insertText(shift == .off ? String(c) : String(c).uppercased())
         if shift == .once { shift = .off }
@@ -258,6 +267,7 @@ public final class InputEngine {
     /// Inserts a character as typed (also used for long-press alternates like "—", "«").
     public func insertSymbol(_ c: Character) {
         commitPending()
+        retry = nil
         finishCorrection()
         output.insertText(String(c))
         clearSuggestions()
@@ -323,6 +333,7 @@ public final class InputEngine {
         guard offset != 0 else { return }
         commitPending()
         correction = nil
+        retry = nil
         output.adjustTextPosition(byCharacterOffset: offset)
         clearSuggestions()
         updateAutoShift()
@@ -333,6 +344,7 @@ public final class InputEngine {
     /// preceding word by a space.
     public func insertPhrase(_ text: String) {
         commitPending()
+        retry = nil
         let ctx = context
         let needsSpace = !(ctx.last.map { $0.isWhitespace || "([«\"„".contains($0) } ?? true)
         output.insertText((needsSpace ? " " : "") + text)
@@ -345,6 +357,7 @@ public final class InputEngine {
     public func commitPending() {
         guard let p = pending else { return }
         pending = nil
+        retry = nil
         let kept = context.hasSuffix(p.inserted)
         report(p, kept ? .kept : .edited)
         guard adaptiveLearning, kept else { return }
@@ -356,7 +369,7 @@ public final class InputEngine {
 
     private func report(_ p: PendingSwipe, _ outcome: SwipeSample.Outcome) {
         let word = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
-        onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates, outcome: outcome,
+        onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates.map(\.word), outcome: outcome,
                                       chosen: p.chosen, language: languageID, context: p.context, date: p.date))
         guard outcome != .deleted else { return }
         if outcome == .kept { p.chosen > 0 ? onSwipeCorrected?(p.points, word) : onSwipeConfirmed?(p.points, word) }
@@ -367,7 +380,28 @@ public final class InputEngine {
         correction = nil
     }
 
+    // MARK: Retries
+
+    /// Earlier attempts at the word about to be swiped, if the last thing the
+    /// user did was delete a swipe. Read it before decoding the next swipe.
+    public var retryEvidence: RetryEvidence? {
+        guard let r = retry, Date().timeIntervalSince(r.date) < retryWindow else { return nil }
+        return r.evidence
+    }
+
+    private func noteRetry(_ p: PendingSwipe) {
+        var e = retryEvidence ?? RetryEvidence()
+        e.attempts = Array((e.attempts + [p.points]).suffix(3))
+        e.rejected.insert(word(of: p).lowercased())
+        // A picked suggestion was deleted too: the first one was already passed over.
+        if p.chosen > 0, let first = p.candidates.first { e.rejected.insert(first.word.lowercased()) }
+        e.candidates = Array((p.candidates + e.candidates).prefix(16))
+        retry = (e, Date())
+    }
+
     // MARK: Helpers
+
+    private func word(of p: PendingSwipe) -> String { p.spaced ? String(p.inserted.dropFirst()) : p.inserted }
 
     private func apply(_ casing: Casing, _ w: String) -> String {
         switch casing {

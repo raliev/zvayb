@@ -54,16 +54,16 @@ private struct MultiTouchView: UIViewRepresentable {
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             // Process in time order so rollover commits taps in the order they were typed.
-            for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { model?.touchBegan(id: id(t), at: pt(t)) }
+            for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { model?.touchBegan(id: id(t), at: pt(t), time: t.timestamp) }
         }
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
             for t in touches {
                 // Coalesced samples give a denser, more accurate trajectory.
-                for c in event?.coalescedTouches(for: t) ?? [t] { model?.touchMoved(id: id(t), to: pt(c)) }
+                for c in event?.coalescedTouches(for: t) ?? [t] { model?.touchMoved(id: id(t), to: pt(c), time: c.timestamp) }
             }
         }
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { model?.touchEnded(id: id(t), at: pt(t)) }
+            for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { model?.touchEnded(id: id(t), at: pt(t), time: t.timestamp) }
         }
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
             for t in touches { model?.touchCancelled(id: id(t)) }

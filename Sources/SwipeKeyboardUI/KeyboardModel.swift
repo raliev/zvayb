@@ -67,7 +67,7 @@ public final class KeyboardModel: ObservableObject {
             contextWeights = tuning.contextWeights
             let t = tuning, decoders = packs.map(\.decoder)
             // Decoders are only touched on the decode queue.
-            queue.async { decoders.forEach(t.apply) }
+            queue.async { decoders.forEach { t.apply(to: $0) } }
         }
     }
     @Published public private(set) var lastContextMs: Double = 0
@@ -95,6 +95,16 @@ public final class KeyboardModel: ObservableObject {
     /// The last swipe was decoded as a phrase: corrections of it don't teach single-word swipes.
     private var lastSwipeWasPhrase = false
     private static let phraseModeDefaultsKey = "keyboard.phraseMode"
+
+    // MARK: Retries and speed
+
+    /// A swipe right after deleting a swiped word is decoded together with the
+    /// deleted attempts, and the deleted words go to the end of the list.
+    public var retryFusion = true
+    /// Slow swipes are taken more literally, fast ones lean on the dictionary.
+    public var tempoAdaptation = true
+    /// Learns the user's typical swipe speed. Only touched on the decode queue.
+    private let tempo = SwipeTempo(defaults: .standard)
 
     /// How this user swipes words the decoder got wrong (learned from corrections), per language.
     /// Set by the host; nil disables learning.
@@ -143,6 +153,8 @@ public final class KeyboardModel: ObservableObject {
     private enum TouchMode { case pending, swipe, cursor, longPress([Character]), shift, backspace, done }
     private struct Touch {
         var points: [Pt]
+        /// Event time of each point (seconds, any monotonic clock).
+        var times: [TimeInterval]
         let key: Key
         var mode: TouchMode
         var began = Date()
@@ -192,7 +204,10 @@ public final class KeyboardModel: ObservableObject {
     /// True while the space bar works as a trackpad.
     @Published public private(set) var cursorMode = false
 
-    public func touchBegan(id: Int, at p: Pt) {
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// `time` is the event's timestamp (UITouch.timestamp); now if omitted.
+    public func touchBegan(id: Int, at p: Pt, time: TimeInterval? = nil) {
         guard let key = layout.key(at: p) else { return }
         // Rollover: a waiting tap is committed as soon as the next finger lands.
         for (other, t) in touches {
@@ -201,7 +216,7 @@ public final class KeyboardModel: ObservableObject {
                 touches[other]?.mode = .done
             }
         }
-        var touch = Touch(points: [p], key: key, mode: .pending)
+        var touch = Touch(points: [p], times: [time ?? Self.now], key: key, mode: .pending)
         switch key.kind {
         case .shift:
             tap(key)              // toggles on press, like iOS
@@ -221,9 +236,10 @@ public final class KeyboardModel: ObservableObject {
         touches[id] = touch
     }
 
-    public func touchMoved(id: Int, to p: Pt) {
+    public func touchMoved(id: Int, to p: Pt, time: TimeInterval? = nil) {
         guard var t = touches[id] else { return }
         t.points.append(p)
+        t.times.append(time ?? Self.now)
         let start = t.points[0]
         switch t.mode {
         case .pending:
@@ -264,20 +280,20 @@ public final class KeyboardModel: ObservableObject {
         touches[id] = t
     }
 
-    public func touchEnded(id: Int, at p: Pt) {
+    public func touchEnded(id: Int, at p: Pt, time: TimeInterval? = nil) {
         guard var t = touches.removeValue(forKey: id) else { return }
-        if t.points.last != p { t.points.append(p) }
+        if t.points.last != p { t.points.append(p); t.times.append(time ?? Self.now) }
         switch t.mode {
         case .pending:
             if page == .letters, t.key.isLetter, Polyline.length(t.points) >= swipeStart * 2,
                t.points.last!.dist(t.points[0]) >= swipeStart {
-                decodeSwipe(t.points)       // quick flick that never reported a move
+                decodeSwipe(t.points, times: t.times)       // quick flick that never reported a move
             } else {
                 commitTap(t)
             }
         case .swipe:
             trail = []
-            decodeSwipe(t.points)
+            decodeSwipe(t.points, times: t.times)
         case .cursor:
             cursorMode = false
         case .longPress(let alts):
@@ -390,20 +406,31 @@ public final class KeyboardModel: ObservableObject {
         }
     }
 
-    private func decodeSwipe(_ points: [Pt]) {
+    private func decodeSwipe(_ points: [Pt], times: [TimeInterval]) {
         if phraseMode { decodePhrase(points); return }
         lastSwipeWasPhrase = false
         let index = languageIndex
-        let decoder = decoderOverrides[packs[index].language.id] ?? packs[index].decoder
-        let overridden = decoderOverrides[packs[index].language.id] != nil
+        let pack = packs[index]
+        let decoder = decoderOverrides[pack.language.id] ?? pack.decoder
+        let overridden = decoderOverrides[pack.language.id] != nil
         let scorer = contextScorer
-        let personal = personalSwipes[packs[index].language.id]
-        let weights = contextWeights
+        let personal = personalSwipes[pack.language.id]
+        var weights = contextWeights
         let context = scorer == nil ? "" : engine.contextBeforeCursor
+        let retry = retryFusion ? engine.retryEvidence : nil
+        let tuning = tuning, tempo = tempoAdaptation ? tempo : nil
         queue.async { [weak self] in
             let t = Date()
-            var candidates = decoder.decode(points, limit: scorer == nil && personal == nil ? 8 : 16)
+            let adjust = tempo?.adjustment(points: points, times: times) ?? .neutral
+            tuning.apply(to: pack.decoder, tempo: adjust)
+            weights.context *= adjust.language
+            weights.prior *= adjust.language
+            let wide = scorer != nil || personal != nil || retry != nil
+            var candidates = decoder.decode(points, limit: wide ? 16 : 8)
             if let personal { candidates = personal.apply(candidates, points: points) }
+            if let retry, let beam = Self.beam(of: pack.decoder) {
+                candidates = RetryFusion.apply(candidates, points: points, retry: retry, beam: beam)
+            }
             let ms = Date().timeIntervalSince(t) * 1000
             var lmMs: Double = 0
             if let scorer, candidates.count > 1 {
@@ -412,11 +439,19 @@ public final class KeyboardModel: ObservableObject {
                 lmMs = Date().timeIntervalSince(t2) * 1000
                 if lp.contains(where: { $0 != nil }) {
                     candidates = ContextRerank.apply(candidates, logProbs: lp, weights: weights)
+                    // Context ranking must not bring a deleted word back to the top.
+                    if let retry { candidates = Self.demote(retry.rejected, in: candidates) }
                 }
             }
             candidates = Array(candidates.prefix(8))
             DispatchQueue.main.async {
                 guard let self, self.languageIndex == index else { return }
+                if adjust != .neutral || retry != nil {
+                    let speed = SwipeTempo.speed(points: points, times: times) ?? 0
+                    self.onDiagnostics?(String(format: "swipe %.1f kw/s (typical %.1f), literal %+.2f%@", speed,
+                                               tempo?.typical ?? 0, adjust.literalness,
+                                               retry.map { " · retry of \($0.attempts.count), not \($0.rejected.sorted())" } ?? ""))
+                }
                 self.lastCandidates = candidates
                 self.lastDecodeMs = ms
                 if overridden { self.noteDecodeTiming(ms) }
@@ -431,7 +466,9 @@ public final class KeyboardModel: ObservableObject {
         let pack = packs[index]
         let scorer = contextScorer
         let context = engine.contextBeforeCursor
+        let tuning = tuning
         queue.async { [weak self] in
+            tuning.apply(to: pack.decoder)   // undo a previous swipe's speed adjustment
             guard let self, let decoder = self.phraseDecoder(for: pack) else { return }
             let t = Date()
             var hyps = decoder.decode(points, previousWord: PhraseDecoder.previousWord(in: context))
@@ -459,10 +496,17 @@ public final class KeyboardModel: ObservableObject {
         }
     }
 
+    private static func beam(of decoder: SwipeDecoder) -> BeamDecoder? {
+        (decoder as? HybridDecoder)?.beam ?? (decoder as? BeamDecoder)
+    }
+
+    private static func demote(_ rejected: Set<String>, in candidates: [SwipeCandidate]) -> [SwipeCandidate] {
+        candidates.filter { !rejected.contains($0.word.lowercased()) } + candidates.filter { rejected.contains($0.word.lowercased()) }
+    }
+
     /// Call on the decode queue only.
     private func phraseDecoder(for pack: LanguagePack) -> PhraseDecoder? {
-        let beam = (pack.decoder as? HybridDecoder)?.beam ?? (pack.decoder as? BeamDecoder)
-        guard let beam else { return nil }
+        guard let beam = Self.beam(of: pack.decoder) else { return nil }
         let decoder = phraseDecoders[pack.language.id] ?? {
             var p = PhraseDecoder.Params()
             // Fits a keyboard extension's memory: ~20 words per swipe at most.

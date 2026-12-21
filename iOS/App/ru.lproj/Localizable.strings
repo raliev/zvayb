@@ -96,3 +96,7 @@
 "Space after swiped word" = "Пробел после свайпнутого слова";
 "Spaces" = "Пробелы";
 "If you tap letters right after a swiped word, a space is inserted before them, as before the next swipe." = "Если сразу после свайпнутого слова набирать буквы нажатиями, перед ними сам поставится пробел — как перед следующим свайпом.";
+"Retry remembers the deleted swipe" = "Повтор помнит стёртый свайп";
+"Slow swipe spells literally" = "Медленный свайп — буквально";
+"Swipe behavior" = "Поведение свайпа";
+"Retry: if you delete a swiped word and swipe it again, both swipes are recognized together and the deleted word is not offered first. Slow swipe: a slow, careful swipe is taken letter by letter, so names and words missing from the dictionary come through; a fast one leans on the dictionary. Speed is compared with your usual one." = "Повтор: если стереть свайпнутое слово и свайпнуть его заново, обе попытки распознаются вместе, а стёртое слово первым уже не предлагается. Медленный свайп: медленный аккуратный свайп читается по буквам, так что проходят фамилии и слова, которых нет в словаре; быстрый сильнее опирается на словарь. Скорость сравнивается с вашей обычной.";

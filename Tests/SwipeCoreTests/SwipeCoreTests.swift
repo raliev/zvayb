@@ -152,6 +152,31 @@ final class SwipeCoreTests: XCTestCase {
         XCTAssertTrue(learned.isEmpty)
     }
 
+    func testDeletedSwipeBecomesRetryEvidence() {
+        let buf = Buffer()
+        let engine = InputEngine(output: buf, lexicon: Self.lexicon)
+        engine.swipe(points: path("пока"), candidates: [cand("пока"), cand("привет")])
+        engine.selectSuggestion(at: 1)
+        XCTAssertNil(engine.retryEvidence)
+        engine.tap(key(.backspace))
+        let e = engine.retryEvidence
+        XCTAssertEqual(e?.attempts.count, 1)
+        XCTAssertEqual(e?.rejected, ["пока", "привет"])
+        engine.swipe(points: path("пока"), candidates: [cand("как")])
+        engine.tap(key(.backspace))
+        XCTAssertEqual(engine.retryEvidence?.attempts.count, 2)
+        XCTAssertEqual(engine.retryEvidence?.rejected, ["пока", "привет", "как"])
+        // Typing anything else ends the retry; so does keeping a swipe.
+        engine.tap(key(.letter("п")))
+        XCTAssertNil(engine.retryEvidence)
+        engine.tap(space)
+        engine.swipe(points: path("пока"), candidates: [cand("пока")])
+        engine.tap(key(.backspace))
+        engine.swipe(points: path("пока"), candidates: [cand("дела")])
+        engine.tap(space)
+        XCTAssertNil(engine.retryEvidence)
+    }
+
     func testFixedEndingTeachesTheFixedWord() {
         let buf = Buffer()
         buf.text = "Я "
@@ -237,6 +262,91 @@ final class BeamDecoderTests: XCTestCase {
         let res = d.decode(path("переподготовка"), limit: 3)
         XCTAssertEqual(res.first?.word, "переподготовка")
         XCTAssertEqual(res.first?.isKnown, false)
+    }
+}
+
+final class RetryAndTempoTests: XCTestCase {
+    static var decoder: BeamDecoder { BeamDecoderTests.decoder }
+
+    func path(_ word: String) -> [Pt] {
+        let l = KeyboardLayout.russian
+        return word.compactMap { l.keyIndex(for: $0) }.map { l.keys[$0].center }
+    }
+
+    func testRetryDropsRejectedWordAndPrefersWordFittingBoth() {
+        let d = Self.decoder
+        let pts = path("привет")
+        let alone = d.decode(pts, limit: 8)
+        XCTAssertEqual(alone.first?.word, "привет")
+        let retry = RetryEvidence(attempts: [pts], rejected: ["привет"], candidates: alone)
+        let fused = RetryFusion.apply(alone, points: pts, retry: retry, beam: d)
+        XCTAssertNotEqual(fused.first?.word, "привет")
+        XCTAssertEqual(fused.last?.word, "привет")   // still reachable
+
+        // A swipe of another shape is not a retry: nothing changes.
+        let other = d.decode(path("дела"), limit: 8)
+        XCTAssertEqual(RetryFusion.apply(other, points: path("дела"), retry: retry, beam: d).map(\.word), other.map(\.word))
+    }
+
+    func testRetryAddsWordsOnlyEarlierAttemptsFound() {
+        let d = Self.decoder
+        let extra = SwipeCandidate(word: "превет", score: -30, distance: 1, logFreq: -29, isKnown: false)
+        let current = d.decode(path("привет"), limit: 4)
+        let retry = RetryEvidence(attempts: [path("привет")], rejected: [], candidates: [extra])
+        XCTAssertTrue(RetryFusion.apply(current, points: path("привет"), retry: retry, beam: d).contains { $0.word == "превет" })
+    }
+
+    func testBatchGeometryMatchesSingle() {
+        let d = Self.decoder, pts = path("привет")
+        let words = ["привет", "пока", "прилет"]
+        let batch = d.geometry(pts, words: words)
+        for (w, g) in zip(words, batch) { XCTAssertEqual(g, d.geometry(pts, word: w)) }
+    }
+
+    func testTempoRatioMapsToLiteralness() {
+        let tempo = SwipeTempo()
+        XCTAssertEqual(tempo.adjustment(ratio: 1), .neutral)
+        let slow = tempo.adjustment(ratio: 0.4), fast = tempo.adjustment(ratio: 2.5)
+        XCTAssertEqual(slow.literalness, 1)
+        XCTAssertEqual(fast.literalness, -1)
+        XCTAssertLessThan(slow.oovPenalty, 1)
+        XCTAssertLessThan(slow.language, 1)
+        XCTAssertGreaterThan(fast.oovPenalty, 1)
+        XCTAssertGreaterThan(fast.language, 1)
+        let mid = tempo.adjustment(ratio: 0.65)
+        XCTAssertTrue(mid.literalness > 0 && mid.literalness < 1)
+    }
+
+    func testTempoMeasuresSpeedAndLearnsTypical() {
+        let pts = path("привет")
+        let len = Polyline.length(pts)
+        // Resting on the first key for a second doesn't make the swipe slow.
+        let times: [TimeInterval] = [0] + (0..<pts.count).map { 1 + Double($0) * 0.1 }
+        let v = SwipeTempo.speed(points: [pts[0]] + pts, times: times)
+        XCTAssertEqual(v ?? 0, len / Float(0.1 * Double(pts.count - 1)), accuracy: 0.5)
+
+        let tempo = SwipeTempo()
+        let before = tempo.typical
+        let slowTimes = (0..<pts.count).map { Double($0) * 1.0 }
+        XCTAssertGreaterThan(tempo.adjustment(points: pts, times: slowTimes).literalness, 0)
+        XCTAssertLessThan(tempo.typical, before)
+        XCTAssertEqual(tempo.adjustment(points: [pts[0], pts[1]], times: [0, 5]), .neutral)   // too short to judge
+    }
+
+    func testSlowSwipeFavorsMadeUpSpelling() {
+        // "шерементьев" isn't in the dictionary; "шереметьев" is.
+        let d = BeamDecoder(model: Self.decoder.model)
+        let pts = path("шерементьев")
+        func gap(_ ratio: Float) -> Float? {
+            DecoderTuning().apply(to: d, tempo: SwipeTempo().adjustment(ratio: ratio))
+            let res = d.decode(pts, limit: 8)
+            guard let top = res.first, let free = res.first(where: { $0.word == "шерементьев" }) else { return nil }
+            return top.score - free.score
+        }
+        let normal = gap(1), slow = gap(0.3), fast = gap(2.5)
+        XCTAssertNotNil(slow)
+        XCTAssertLessThan(slow!, normal ?? .infinity)
+        if let fast, let normal { XCTAssertGreaterThan(fast, normal) }
     }
 }
 

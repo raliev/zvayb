@@ -12,6 +12,8 @@ struct TuningView: View {
         ?? VoiceBridge.defaultSwipeLogLimit
     @State private var journalCount = 0
     @State private var spaceAfterSwipe = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.spaceAfterSwipeKey) as? Bool ?? true
+    @State private var retryFusion = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.retryFusionKey) as? Bool ?? true
+    @State private var tempo = VoiceBridge.sharedDefaults?.object(forKey: VoiceBridge.tempoAdaptationKey) as? Bool ?? true
     @State private var export: ExportFile?
     @State private var confirmClear = false
     @State private var text = ""
@@ -32,6 +34,15 @@ struct TuningView: View {
                 Text("Spaces")
             } footer: {
                 Text("If you tap letters right after a swiped word, a space is inserted before them, as before the next swipe.")
+            }
+
+            Section {
+                Toggle("Retry remembers the deleted swipe", isOn: $retryFusion)
+                Toggle("Slow swipe spells literally", isOn: $tempo)
+            } header: {
+                Text("Swipe behavior")
+            } footer: {
+                Text("Retry: if you delete a swiped word and swipe it again, both swipes are recognized together and the deleted word is not offered first. Slow swipe: a slow, careful swipe is taken letter by letter, so names and words missing from the dictionary come through; a fast one leans on the dictionary. Speed is compared with your usual one.")
             }
 
             Section {
@@ -94,6 +105,14 @@ struct TuningView: View {
         }
         .onChange(of: spaceAfterSwipe) { on in
             VoiceBridge.sharedDefaults?.set(on, forKey: VoiceBridge.spaceAfterSwipeKey)
+            VoiceBridge.settingsChanged()
+        }
+        .onChange(of: retryFusion) { on in
+            VoiceBridge.sharedDefaults?.set(on, forKey: VoiceBridge.retryFusionKey)
+            VoiceBridge.settingsChanged()
+        }
+        .onChange(of: tempo) { on in
+            VoiceBridge.sharedDefaults?.set(on, forKey: VoiceBridge.tempoAdaptationKey)
             VoiceBridge.settingsChanged()
         }
         .onChange(of: journalOn) { on in

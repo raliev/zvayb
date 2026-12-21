@@ -9,10 +9,13 @@ import SwipeLM
 //   swipe-eval --sentences s.txt --lm DIR   words swiped in sentence context, with/without the
 //                                   context model (DIR = folder with ContextLM.mlmodelc)
 //   swipe-eval --lm DIR --tokcheck f.tsv    compare the Swift tokenizer with Python ("text<TAB>ids")
+//   swipe-eval --retry              swipes the decoder gets wrong, swiped again: the second
+//                                   attempt decoded alone vs together with the first (RetryFusion)
 // Options: --lang ru|en  --decoder hybrid|beam|geo  --lead 0.45 --margin 1 (hybrid)  --nodict (beam: spell without dictionary)
 //          --n 2000  --noise 0.22  --cut 0.3 (corner-cutting)  --seed 1  --sigma/--freq (geo)
 //          --set name=value (beam params: passRadius sigmaPass sigmaStraight charWeight
 //                            wordWeight unknownWordCost oovPenalty repeatCost)
+//          --tempo 0.4             decode as if swiped at this ratio of the typical speed (SwipeTempo)
 
 var args = Array(CommandLine.arguments.dropFirst())
 func opt(_ name: String) -> String? {
@@ -119,6 +122,20 @@ if let dir = opt("--nn") {
     let beamForGeometry = BeamDecoder(model: try MorphModel.bundled(language), layout: lexicon.layout)
     decoder = NeuralDecoder(base: decoder, beamDecoder: beamForGeometry, encoder: encoder, params: np)
     print("decoder: neural (encoder + dictionary CTC search) over the above")
+}
+
+if let r = opt("--tempo").flatMap(Float.init) {
+    let adjust = SwipeTempo().adjustment(ratio: r)
+    var t = DecoderTuning()
+    if let beam = (decoder as? HybridDecoder)?.beam ?? (decoder as? BeamDecoder) {
+        t.oovPenalty = beam.params.oovPenalty
+        t.wordWeight = beam.params.wordWeight
+        t.passRadius = beam.params.passRadius
+    }
+    if let h = decoder as? HybridDecoder { t.leadMargin = h.params.leadMargin }
+    t.apply(to: decoder, tempo: adjust)
+    print(String(format: "tempo ratio %.2f: literalness %+.2f, oov ×%.2f, language ×%.2f, lead ×%.2f",
+                 r, adjust.literalness, adjust.oovPenalty, adjust.language, adjust.leadDistance))
 }
 
 // Personal swipe memory learned from labelled swipes in a file (simulates corrections).
@@ -245,6 +262,49 @@ if let path = opt("--log") {
         cases.append(Case(word: e.word, points: synthesize(e.keys.map { centers[Int($0)] }, noise: noise, rng: &rng)))
     }
     print("synthetic: \(n) swipes, aim noise σ=\(noise) key widths")
+}
+
+if args.contains("--retry"), let beam = (decoder as? HybridDecoder)?.beam ?? (decoder as? BeamDecoder) {
+    // Each wrongly decoded swipe is swiped again (new noise); the first word is deleted.
+    let noise = opt("--noise").flatMap(Float.init) ?? 0.22
+    var rng = Rng(s: UInt64(opt("--seed").flatMap(Int.init) ?? 1) &+ 7)
+    let layout = lexicon.layout
+    let yo: (String) -> String = { $0.lowercased().replacingOccurrences(of: "ё", with: "е") }
+    var failed = 0, alone = 0, aloneSame = 0, fused = 0, fusedTop3 = 0, aloneTop3 = 0, worse = 0
+    var examples: [String] = []
+    for c in cases {
+        let first = decoder.decode(c.points, limit: 16)
+        guard let wrong = first.first, yo(wrong.word) != yo(c.word) else { continue }
+        failed += 1
+        var keys: [Int] = []
+        for ch in c.word { if let k = layout.keyIndex(for: ch), keys.last != k { keys.append(k) } }
+        let again = synthesize(keys.map { layout.keys[$0].center }, noise: noise, rng: &rng)
+        let second = decoder.decode(again, limit: 16)
+        let retry = RetryEvidence(attempts: [c.points], rejected: [wrong.word.lowercased()], candidates: Array(first.prefix(8)))
+        var rp = RetryFusion.Params()
+        if let v = opt("--retry-weight").flatMap(Float.init) { rp.weight = v }
+        if let v = opt("--retry-cap").flatMap(Float.init) { rp.cap = v }
+        let both = RetryFusion.apply(second, points: again, retry: retry, beam: beam, params: rp)
+        let target = yo(c.word)
+        let a = second.first.map { yo($0.word) }, f = both.first.map { yo($0.word) }
+        if a == target { alone += 1 }
+        if a == yo(wrong.word) { aloneSame += 1 }
+        if f == target { fused += 1 }
+        if a == target && f != target { worse += 1 }
+        if second.prefix(3).contains(where: { yo($0.word) == target }) { aloneTop3 += 1 }
+        if both.prefix(3).contains(where: { yo($0.word) == target }) { fusedTop3 += 1 }
+        if f == target, a != target, examples.count < 10 {
+            examples.append("  \(c.word): first «\(wrong.word)», again alone «\(a ?? "∅")» → together «\(both[0].word)»")
+        }
+    }
+    let d = Double(max(failed, 1))
+    print("\(failed) of \(cases.count) swipes decoded wrong and retried")
+    print(String(format: "second attempt alone:    top-1 %.1f%%  top-3 %.1f%%  (same wrong word again %.1f%%)",
+                 Double(alone) / d * 100, Double(aloneTop3) / d * 100, Double(aloneSame) / d * 100))
+    print(String(format: "decoded with the first:  top-1 %.1f%%  top-3 %.1f%%  (lost a right answer %.1f%%)",
+                 Double(fused) / d * 100, Double(fusedTop3) / d * 100, Double(worse) / d * 100))
+    examples.forEach { print($0) }
+    exit(0)
 }
 
 var top1 = 0, top3 = 0, missing = 0

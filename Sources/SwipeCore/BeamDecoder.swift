@@ -81,6 +81,16 @@ public final class BeamDecoder: SwipeDecoder, @unchecked Sendable {
         return Search(decoder: self, raw: raw).align(codes)
     }
 
+    /// `geometry(_:word:)` for several words, sharing the per-swipe setup.
+    public func geometry(_ raw: [Pt], words: [String]) -> [Float?] {
+        guard raw.count >= 2 else { return words.map { _ in nil } }
+        let search = Search(decoder: self, raw: raw)
+        return words.map { w in
+            let codes = w.lowercased().compactMap { model.code($0) }
+            return codes.count >= 2 ? search.align(codes) : nil
+        }
+    }
+
     /// Per-swipe working state.
     private struct Search {
         let d: BeamDecoder

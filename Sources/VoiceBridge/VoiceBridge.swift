@@ -23,6 +23,10 @@ public enum VoiceBridge {
     public static let adaptiveLearningKey = "adaptiveSwipeLearning"
     /// Space before a letter tapped right after a swiped word on/off (default on).
     public static let spaceAfterSwipeKey = "spaceBeforeTapAfterSwipe"
+    /// Decode a retried swipe together with the deleted attempts (default on).
+    public static let retryFusionKey = "retrySwipeFusion"
+    /// Slow swipes literal, fast swipes by the dictionary (default on).
+    public static let tempoAdaptationKey = "swipeTempoAdaptation"
 
     /// Remembered corrected swipes per language, shared so the app can clear them.
     public static func personalSwipesURL(language: String) -> URL? {
