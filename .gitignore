@@ -13,3 +13,4 @@ scripts/swipe_nn/nn_data/
 scripts/swipe_nn/nn_ckpt/
 scripts/swipe_nn/overnight_report.txt
 scripts/swipe_nn/overnight_nohup.log
+swipe-runs/

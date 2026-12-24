@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swipe Type Report</title>
+<style>
+:root {
+  --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e2e2e0;
+  --ok: #1f9d55; --ok-bg: #e3f5ea;
+  --pick: #2f6fdb; --pick-bg: #e2ecfc;
+  --form: #c77700; --form-bg: #fdf0d9;
+  --miss: #d63b3b; --miss-bg: #fde4e4;
+  --other: #8e8e93; --key: #ececea; --key-ink: #3a3a3c; --path: #d63b3b; --ideal: #1f9d55; --rival: #2f6fdb;
+  --sel: #1d1d1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161618; --panel: #1f1f22; --ink: #ececf0; --muted: #9a9aa2; --line: #2e2e33;
+    --ok: #4cc47e; --ok-bg: #173826; --pick: #6d9cf0; --pick-bg: #1b2a45;
+    --form: #f0a53a; --form-bg: #3d2c12; --miss: #f07070; --miss-bg: #451f1f;
+    --other: #7c7c84; --key: #2c2c31; --key-ink: #d0d0d6; --sel: #ececf0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161618; --panel: #1f1f22; --ink: #ececf0; --muted: #9a9aa2; --line: #2e2e33;
+  --ok: #4cc47e; --ok-bg: #173826; --pick: #6d9cf0; --pick-bg: #1b2a45;
+  --form: #f0a53a; --form-bg: #3d2c12; --miss: #f07070; --miss-bg: #451f1f;
+  --other: #7c7c84; --key: #2c2c31; --key-ink: #d0d0d6; --sel: #ececf0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+header { padding: 16px 20px 8px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+.meta { color: var(--muted); font-size: 12.5px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 20px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+.tiles { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 20px 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 104px; }
+.tile .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .l { font-size: 12px; color: var(--muted); }
+.tile .d { font-size: 12px; font-variant-numeric: tabular-nums; }
+.up { color: var(--ok); } .down { color: var(--miss); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+label.opt { font-size: 13px; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+select, button { font: inherit; font-size: 13px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; cursor: pointer; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; padding: 12px 20px 40px; align-items: start; }
+main > * { min-width: 0; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: none; } }
+@media (max-width: 600px) {
+  header, .tiles, .bar, main { padding-left: 16px; padding-right: 16px; }
+  .bar { position: static; }
+  .tile { min-width: 0; flex: 1 1 40%; }
+  .docs { padding: 12px; }
+}
+.docs { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+.docname { font-size: 12px; color: var(--muted); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+.docname:first-child { margin-top: 0; }
+.text { white-space: pre-wrap; font-size: 16.5px; line-height: 1.9; overflow-wrap: anywhere; }
+.w { border-radius: 4px; padding: 1px 2px; cursor: pointer; border-bottom: 2px solid transparent; position: relative; }
+.w.ok { color: var(--ok); padding: 0; }
+.w.pick { background: var(--pick-bg); color: var(--pick); border-bottom-color: var(--pick); }
+.w.form { background: var(--form-bg); color: var(--form); border-bottom-color: var(--form); }
+.w.miss { background: var(--miss-bg); color: var(--miss); border-bottom-color: var(--miss); }
+.w.tap, .w.skip { color: var(--muted); cursor: default; }
+.w.sel { outline: 2px solid var(--sel); outline-offset: 1px; }
+.dim .w.ok { opacity: .35; }
+.w[data-delta]::after { content: attr(data-delta); position: absolute; top: -9px; right: -5px; font-size: 10px; font-weight: 700; }
+.w[data-delta="▲"]::after { color: var(--ok); } .w[data-delta="▼"]::after { color: var(--miss); }
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; position: sticky; top: 56px; max-height: calc(100vh - 72px); overflow: auto; }
+aside h2 { margin: 0; font-size: 20px; }
+aside .ctx { color: var(--muted); font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 12.5px; cursor: pointer; background: var(--panel); color: var(--ink); }
+.chip.on { border-color: var(--sel); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+tr.target td { font-weight: 700; color: var(--ok); }
+td.num { text-align: right; }
+.oov { color: var(--muted); font-size: 11px; }
+svg.kb { width: 100%; height: auto; display: block; margin: 10px 0 4px; }
+.legend-svg { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.line { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: 3px; margin-right: 4px; }
+.empty { color: var(--muted); font-size: 14px; }
+.drop { outline: 3px dashed var(--pick); outline-offset: -10px; }
+.hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Синтетический набор свайпами</h1>
+  <div class="meta" id="meta">Перетащите сюда run.json или откройте файл.</div>
+</header>
+<div class="tiles" id="tiles"></div>
+<div class="bar">
+  <label class="opt"><input type="checkbox" id="noctx"> без контекстной модели</label>
+  <label class="opt">попытка <select id="sample"></select></label>
+  <label class="opt"><input type="checkbox" id="dim"> приглушить удачные</label>
+  <button id="prev" title="Предыдущая ошибка (←)">← ошибка</button>
+  <button id="next" title="Следующая ошибка (→)">ошибка →</button>
+  <label class="opt"><button id="openBtn">Открыть run.json</button><input type="file" id="file" accept=".json" hidden></label>
+  <label class="opt"><button id="cmpBtn">Сравнить с…</button><input type="file" id="cmpFile" accept=".json" hidden></label>
+  <span class="hint" id="cmpInfo"></span>
+</div>
+<main>
+  <div class="docs" id="docs"></div>
+  <aside id="panel"><div class="empty">Нажмите на слово, чтобы увидеть варианты и сам свайп.</div></aside>
+</main>
+<script>
+const EMBEDDED = /*RUN_DATA*/null;
+const EMBEDDED_BASE = /*BASE_DATA*/null;
+const CLS = ["ok", "pick", "form", "miss"];
+const NAMES = { ok: "с первого раза", pick: "выбор из подсказок", form: "правка окончания", miss: "не набрано", tap: "набирается тапом", skip: "не свайпается" };
+let run = null, base = null, selected = null, sampleIx = -1, noCtx = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const norm = s => s.toLowerCase();
+
+function wordClass(w, r = run) {
+  if (!w.samples.length) return w.cls;
+  if (sampleIx < 0 && !noCtx) return w.cls;
+  const list = w.samples.map(s => noCtx ? s.plainCls : s.cls);
+  if (sampleIx >= 0) return list[Math.min(sampleIx, list.length - 1)];
+  // The most common class; ties go to the worse one (CLS is ordered best to worst).
+  const n = {}; list.forEach(c => n[c] = (n[c] || 0) + 1);
+  let best = "ok";
+  for (const c of CLS) if ((n[c] || 0) >= (n[best] || 0)) best = c;
+  return best;
+}
+
+function stats(r, plain) {
+  const s = { n: 0, ok: 0, pick: 0, form: 0, miss: 0 };
+  for (const w of r.words) for (const x of w.samples) { s.n++; s[plain ? x.plainCls : x.cls]++; }
+  s.effort = s.n ? (s.pick + 2 * s.form + 3 * s.miss) / s.n : 0;
+  return s;
+}
+
+function renderTiles() {
+  const s = stats(run, noCtx), b = base && stats(base, noCtx);
+  const pct = (x, n) => n ? 100 * x / n : 0;
+  const tile = (key, label, value, fmt, better) => {
+    let d = "";
+    if (b) {
+      const bv = key === "effort" ? b.effort : pct(b[key], b.n);
+      const delta = value - bv;
+      if (Math.abs(delta) > 1e-9) d = `<div class="d ${(delta > 0) === better ? "up" : "down"}">${delta > 0 ? "+" : ""}${fmt(delta)} к базе</div>`;
+      else d = `<div class="d">= базе</div>`;
+    }
+    const dot = CLS.includes(key) ? `<span class="dot" style="background:var(--${key})"></span>` : "";
+    return `<div class="tile"><div class="v">${fmt(value)}</div><div class="l">${dot}${label}</div>${d}</div>`;
+  };
+  const p = v => v.toFixed(1) + "%";
+  $("tiles").innerHTML =
+    tile("ok", NAMES.ok, pct(s.ok, s.n), p, true) +
+    tile("pick", NAMES.pick, pct(s.pick, s.n), p, false) +
+    tile("form", NAMES.form, pct(s.form, s.n), p, false) +
+    tile("miss", NAMES.miss, pct(s.miss, s.n), p, false) +
+    tile("effort", "усилие на слово (0–3)", s.effort, v => v.toFixed(3), false) +
+    `<div class="tile"><div class="v">${s.n}</div><div class="l">свайпов (${run.meta.samples} на слово)</div></div>`;
+}
+
+function renderMeta() {
+  const m = run.meta;
+  $("meta").textContent = `${run.docs.map(d => d.name).join(", ")} · код ${m.git}${m.gitDirty ? "+правки" : ""} · seed ${m.seed} · профиль ${m.profile} (шум ${m.noise}, срез углов ${m.cut}) · контекст: ${m.contextModel || "выкл"} · нейродекодер: ${m.neuralDecoder || "выкл"} · ${m.date}`;
+  const sel = $("sample");
+  sel.innerHTML = `<option value="-1">чаще всего</option>` + Array.from({ length: m.samples }, (_, k) => `<option value="${k}">${k + 1}</option>`).join("");
+  sel.value = String(sampleIx);
+}
+
+function delta(w) {
+  if (!base) return "";
+  const bw = base.words[w.i];
+  if (!bw || bw.text !== w.text || !w.samples.length) return "";
+  const a = CLS.indexOf(wordClass(w)), b = CLS.indexOf(wordClass(bw, base));
+  return a < b ? "▲" : a > b ? "▼" : "";
+}
+
+function renderDocs() {
+  const out = [];
+  run.docs.forEach((doc, d) => {
+    const ws = run.words.filter(w => w.doc === d);
+    let html = "", pos = 0;
+    const units = doc.text; // JS strings are UTF-16, like the offsets
+    for (const w of ws) {
+      html += esc(units.slice(pos, w.start));
+      const c = wordClass(w), dl = delta(w);
+      html += `<span class="w ${c}${selected === w.i ? " sel" : ""}" data-i="${w.i}"${dl ? ` data-delta="${dl}"` : ""} title="${esc(NAMES[c])}">${esc(units.slice(w.start, w.end))}</span>`;
+      pos = w.end;
+    }
+    html += esc(units.slice(pos));
+    out.push(`${run.docs.length > 1 ? `<div class="docname">${esc(doc.name)}</div>` : ""}<div class="text">${html}</div>`);
+  });
+  $("docs").innerHTML = out.join("");
+  $("docs").classList.toggle("dim", $("dim").checked);
+}
+
+function centers(board) {
+  const m = {};
+  for (const k of board.keys) if (k.letter) m[k.label] = [k.x + k.w / 2, k.y + k.h / 2];
+  m["ё"] = m["е"]; m["ъ"] = m["ь"];
+  return m;
+}
+function ideal(word, board) {
+  const c = centers(board), pts = [];
+  for (const ch of word.toLowerCase()) {
+    const p = c[ch];
+    if (!p) continue;
+    const last = pts[pts.length - 1];
+    if (!last || last[0] !== p[0] || last[1] !== p[1]) pts.push(p);
+  }
+  return pts;
+}
+
+function keyboardSVG(w, s) {
+  const b = run.boards[w.lang];
+  const pad = 0.2, W = b.width + 2 * pad, H = b.height + 2 * pad;
+  let g = "";
+  for (const k of b.keys) {
+    g += `<rect x="${k.x + 0.06}" y="${k.y + 0.08}" width="${k.w - 0.12}" height="${k.h - 0.16}" rx="0.15" fill="var(--key)"/>`;
+    const fs = k.letter ? 0.55 : 0.36;
+    g += `<text x="${k.x + k.w / 2}" y="${k.y + k.h / 2 + fs * 0.35}" font-size="${fs}" text-anchor="middle" fill="var(--key-ink)">${esc(k.label)}</text>`;
+  }
+  const poly = (pts, color, width, dash) => pts.length > 1
+    ? `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""} opacity="0.9"/>` : "";
+  const top = (noCtx ? s.plain[0] : s.cands[0]?.w) || "";
+  if (norm(top) !== norm(w.text)) g += poly(ideal(top, b), "var(--rival)", 0.07, "0.18 0.14");
+  g += poly(ideal(w.text, b), "var(--ideal)", 0.07, "0.18 0.14");
+  g += poly(s.points, "var(--path)", 0.11);
+  if (s.points.length) {
+    const [x0, y0] = s.points[0], [x1, y1] = s.points[s.points.length - 1];
+    g += `<circle cx="${x0}" cy="${y0}" r="0.17" fill="var(--path)"/><circle cx="${x1}" cy="${y1}" r="0.12" fill="none" stroke="var(--path)" stroke-width="0.06"/>`;
+  }
+  return `<svg class="kb" viewBox="${-pad} ${-pad} ${W} ${H}" role="img" aria-label="Траектория свайпа">${g}</svg>
+    <div class="legend-svg"><span><span class="line" style="border-color:var(--path)"></span>свайп (● начало)</span>
+    <span><span class="line" style="border-color:var(--ideal);border-top-style:dashed"></span>${esc(w.text)}</span>
+    ${norm(top) !== norm(w.text) ? `<span><span class="line" style="border-color:var(--rival);border-top-style:dashed"></span>${esc(top)}</span>` : ""}</div>`;
+}
+
+function renderPanel() {
+  const p = $("panel");
+  const w = selected == null ? null : run.words[selected];
+  if (!w) { p.innerHTML = `<div class="empty">Нажмите на слово, чтобы увидеть варианты и сам свайп.</div>`; return; }
+  if (!w.samples.length) { p.innerHTML = `<h2>${esc(w.text)}</h2><div class="ctx">${esc(NAMES[w.cls])}</div>`; return; }
+  const k = sampleIx >= 0 ? Math.min(sampleIx, w.samples.length - 1) : Math.max(0, w.samples.findIndex(s => (noCtx ? s.plainCls : s.cls) === wordClass(w)));
+  const s = w.samples[k];
+  const chips = w.samples.map((x, j) => {
+    const c = noCtx ? x.plainCls : x.cls;
+    return `<span class="chip${j === k ? " on" : ""}" data-k="${j}"><span class="dot" style="background:var(--${c})"></span>${j + 1}</span>`;
+  }).join("");
+  const target = norm(w.text);
+  const plainRank = Object.fromEntries(s.plain.map((x, j) => [norm(x), j + 1]));
+  const ctxRank = Object.fromEntries(s.cands.map((x, j) => [norm(x.w), j + 1]));
+  const rows = noCtx
+    ? s.plain.map((x, j) => {
+        const c = s.cands.find(y => norm(y.w) === norm(x));
+        return `<tr class="${norm(x) === target ? "target" : ""}"><td>${j + 1}</td><td>${esc(x)}${c && !c.k ? ' <span class="oov">не из словаря</span>' : ""}</td><td class="num">${ctxRank[norm(x)] || "—"}</td><td class="num">${c ? c.d.toFixed(2) : ""}</td></tr>`;
+      }).join("")
+    : s.cands.map((c, j) => `<tr class="${norm(c.w) === target ? "target" : ""}"><td>${j + 1}</td><td>${esc(c.w)}${c.k ? "" : ' <span class="oov">не из словаря</span>'}</td><td class="num">${plainRank[norm(c.w)] || "—"}</td><td class="num">${c.s.toFixed(2)}</td><td class="num">${c.d.toFixed(2)}</td><td class="num">${c.f.toFixed(2)}</td></tr>`).join("");
+  const head = noCtx
+    ? `<tr><th>#</th><th>без контекста</th><th class="num">с контекстом</th><th class="num">геометрия</th></tr>`
+    : `<tr><th>#</th><th>вариант</th><th class="num">без конт.</th><th class="num">счёт</th><th class="num">геом.</th><th class="num">язык</th></tr>`;
+  const c = noCtx ? s.plainCls : s.cls;
+  let cmp = "";
+  if (base) {
+    const bw = base.words[w.i];
+    if (bw && bw.text === w.text && bw.samples[k]) {
+      const bs = bw.samples[k];
+      cmp = `<div class="ctx">В базовом прогоне: <b>${esc(NAMES[noCtx ? bs.plainCls : bs.cls])}</b>, первым было «${esc((noCtx ? bs.plain[0] : bs.cands[0]?.w) || "")}»</div>`;
+    }
+  }
+  p.innerHTML = `<h2>${esc(w.text)} <span style="font-size:13px;font-weight:500;color:var(--${c})">${esc(NAMES[c])}</span></h2>
+    <div class="ctx">…${esc((w.context || "").slice(-60))}<b>▍</b></div>
+    <div class="hint">Попытки (у каждой свой шум):</div><div class="chips">${chips}</div>${cmp}
+    ${keyboardSVG(w, s)}
+    <table><thead>${head}</thead><tbody>${rows}</tbody></table>
+    <div class="hint" style="margin-top:8px">Счёт = −геометрия + язык (с контекстом); выше лучше. «без конт.» — место слова до переранжирования контекстной моделью.</div>`;
+  p.querySelectorAll(".chip").forEach(el => el.onclick = () => { sampleIx = +el.dataset.k; $("sample").value = String(sampleIx); render(); });
+}
+
+function render() { renderTiles(); renderDocs(); renderPanel(); }
+
+function step(dir) {
+  const bad = run.words.filter(w => w.samples.length && wordClass(w) !== "ok").map(w => w.i);
+  if (!bad.length) return;
+  const cur = selected ?? (dir > 0 ? -1 : Infinity);
+  const next = dir > 0 ? bad.find(i => i > cur) ?? bad[0] : [...bad].reverse().find(i => i < cur) ?? bad[bad.length - 1];
+  selected = next; render();
+  document.querySelector(`.w[data-i="${next}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function load(r) {
+  if (!r || !r.words) { alertBox("Это не run.json от swipe-type."); return; }
+  run = r; selected = null; sampleIx = -1;
+  renderMeta(); render();
+}
+function alertBox(msg) { $("meta").textContent = msg; }
+function readFile(file, then) {
+  const fr = new FileReader();
+  fr.onload = () => { try { then(JSON.parse(fr.result)); } catch (e) { alertBox("Не удалось прочитать JSON: " + e.message); } };
+  fr.readAsText(file);
+}
+
+$("docs").addEventListener("click", e => {
+  const el = e.target.closest(".w");
+  if (!el || el.classList.contains("tap") || el.classList.contains("skip")) return;
+  selected = +el.dataset.i; renderDocs(); renderPanel();
+});
+$("noctx").onchange = e => { noCtx = e.target.checked; render(); };
+$("dim").onchange = () => renderDocs();
+$("sample").onchange = e => { sampleIx = +e.target.value; render(); };
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("openBtn").onclick = () => $("file").click();
+$("cmpBtn").onclick = () => $("cmpFile").click();
+$("file").onchange = e => e.target.files[0] && readFile(e.target.files[0], load);
+function setBase(r) {
+  const same = r.docs.length === run.docs.length && r.docs.every((d, i) => d.sha256 === run.docs[i].sha256);
+  base = r;
+  $("cmpInfo").textContent = `база: ${r.meta.git}${r.meta.gitDirty ? "+правки" : ""}, ${r.meta.date}${same ? "" : " — другие тексты, по словам не сравнить"} · ▲ лучше ▼ хуже`;
+  render();
+}
+$("cmpFile").onchange = e => e.target.files[0] && readFile(e.target.files[0], setBase);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowRight" || e.key === "j") step(1);
+  if (e.key === "ArrowLeft" || e.key === "k") step(-1);
+});
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", () => document.body.classList.remove("drop"));
+document.addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("drop");
+  const f = e.dataTransfer.files[0];
+  if (f) readFile(f, run && e.shiftKey ? setBase : load);
+});
+
+if (EMBEDDED) load(EMBEDDED);
+if (EMBEDDED && EMBEDDED_BASE) setBase(EMBEDDED_BASE);
+</script>
+</body>
+</html>

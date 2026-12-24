@@ -1,0 +1,2 @@
+Hi guys, I don't know if my message went through yesterday. Could you check whether the build is ready?
+We are planning to release the new version next week, so please review the changes before Friday.

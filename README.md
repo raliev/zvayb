@@ -191,6 +191,7 @@ Sources/
   VoiceBridge/       keyboard ↔ app channel (App Group files + Darwin notifications)
   SwipeDemoMac/      macOS demo app with a candidate/debug panel
   swipe-eval/        evaluation tool (synthetic, real logs, sentence context)
+  swipe-type/        types a whole text with synthetic swipes; report for scripts/swipe_type/viewer.html
 iOS/
   App/               container app: settings, voice session, Claude client
   Keyboard/          keyboard extension entry point
@@ -200,6 +201,8 @@ scripts/
   build_model.py     dictionaries, frequencies, character models (ru, en)
   lm/                context model: corpus, training, Core ML export
   swipe_nn/          neural encoder: Yandex data prep, training, export, overnight run
+  swipe_type/        viewer and run comparison for swipe-type, sample texts
+  swipe_log_table.py swipe journal -> table, with what each word finally became
 Tests/               unit tests (decoders, CTC, engine, multi-touch scenarios)
 ```
 
@@ -248,7 +251,31 @@ swipe-eval --log swipes.jsonl                    # labelled swipes (also the in-
 swipe-eval --log swipes.jsonl --nn iOS/NN        # with the neural decoder
 swipe-eval --sentences text.txt --lm iOS/LM      # words in sentence context, with the context model
 swipe-eval --log swipes.jsonl --debug            # per-candidate score breakdown
+swipe-eval --replay swipes.jsonl --nn iOS/NN --lm iOS/LM > replay.tsv   # re-decode a journal
+scripts/swipe_log_table.py swipes.jsonl -o swipes.csv --replay replay.tsv
 ```
+
+Type a text with synthetic swipes, the way the keyboard would decode it
+(neural decoder for Russian, context model, default tuning), each word with
+the earlier ones as context:
+
+```bash
+swift run -c release swipe-type scripts/swipe_type/texts/*.txt --out swipe-runs/before
+# ...change something...
+swift run -c release swipe-type scripts/swipe_type/texts/*.txt --out swipe-runs/after
+scripts/swipe_type/compare.py swipe-runs/before swipe-runs/after -o compare.md
+open swipe-runs/after/report.html
+```
+
+Every word is swiped `--samples` times (default 5) with the noise of
+`--profile careful|normal|sloppy`. Each swipe depends only on the seed, the
+word and its occurrence, so runs on the same texts are identical apart from
+the date and differ only where the decoder does. Results per swipe: *ok* (first
+suggestion), *pick* (among the suggestions), *form* (first suggestion has the
+right stem, ending fixed by hand), *miss*. A run writes `run.json`,
+`report.html` (the viewer with the run embedded: colored text; click a word for
+its candidates and the swipe on the keyboard; "Сравнить с…" marks words that
+got better or worse against another run.json), `words.tsv` and `summary.md`.
 
 ## Privacy
 

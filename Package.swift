@@ -16,6 +16,7 @@ let package = Package(
         .executable(name: "swipe-eval", targets: ["swipe-eval"]),
         .executable(name: "swipe-twins", targets: ["swipe-twins"]),
         .executable(name: "swipe-phrase", targets: ["swipe-phrase"]),
+        .executable(name: "swipe-type", targets: ["swipe-type"]),
     ],
     targets: [
         .target(name: "SwipeCore", resources: [
@@ -36,6 +37,7 @@ let package = Package(
         .executableTarget(name: "swipe-eval", dependencies: ["SwipeCore", "SwipeLM"]),
         .executableTarget(name: "swipe-twins", dependencies: ["SwipeCore", "SwipeLM"]),
         .executableTarget(name: "swipe-phrase", dependencies: ["SwipeCore", "SwipeLM"]),
+        .executableTarget(name: "swipe-type", dependencies: ["SwipeCore", "SwipeLM"]),
         .testTarget(name: "SwipeCoreTests", dependencies: ["SwipeCore", "SwipeKeyboardUI"]),
     ]
 )

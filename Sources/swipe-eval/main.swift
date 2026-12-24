@@ -217,6 +217,31 @@ if let path = opt("--sentences") {
     exit(0)
 }
 
+if let path = opt("--replay") {
+    // Re-decodes each logged swipe of the language, without context and (with
+    // --lm) with the logged context, as TSV for scripts/swipe_log_table.py:
+    // line index, logged first candidate, replayed first, context-reranked first, reranked list.
+    var weights = ContextRerank.Weights()
+    if let w = opt("--ctx-weight").flatMap(Float.init) { weights.context = w }
+    if let w = opt("--prior-weight").flatMap(Float.init) { weights.prior = w }
+    print("idx\tlogged_top\treplay_top\tctx_top\tctx_candidates")
+    let dec = SwipeSample.decoder
+    for (i, line) in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").enumerated() {
+        guard let s = try? dec.decode(SwipeSample.self, from: Data(line.utf8)),
+              s.language == nil || s.language == language.id else { continue }
+        let wide = decoder.decode(s.points, limit: contextLM == nil ? 8 : 16)
+        guard let first = wide.first else { continue }
+        var ranked = wide
+        if let lm = contextLM, wide.count > 1 {
+            let lp = lm.logProbs(context: s.context ?? "", candidates: wide.map(\.word))
+            if lp.contains(where: { $0 != nil }) { ranked = ContextRerank.apply(wide, logProbs: lp, weights: weights) }
+        }
+        let top8 = ranked.prefix(8).map(\.word)
+        print("\(i)\t\(s.candidates.first ?? "")\t\(first.word)\t\(top8[0])\t\(top8.joined(separator: " | "))")
+    }
+    exit(0)
+}
+
 struct Case { let word: String; let points: [Pt] }
 var cases: [Case] = []
 
