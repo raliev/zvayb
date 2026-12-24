@@ -225,15 +225,21 @@ public final class HybridDecoder: SwipeDecoder, @unchecked Sendable {
                 if i <= slot { slot = max(slot, i + 1); continue }
                 out.remove(at: i)
             }
-            // Geometry on the beam's own scale, so context re-ranking compares like
-            // with like; the language part is the word's own frequency. A word the
-            // beam can't trace at all gets a heavy geometric penalty.
+            // On the beam's scale, like its own candidates, since context re-ranking
+            // recombines -distance and logFreq: the language part is the beam's word
+            // cost, the geometry the beam's alignment. A word the beam can't trace
+            // (a cut corner) gets the geometry that matches the slot it earned; a
+            // fixed penalty there sank these words whenever the context model was on.
             let ref = slot < out.count ? out[slot] : out.last
             let above = slot > 0 ? out[slot - 1].score : (ref?.score ?? 0) + 2
             let below = ref.map { slot < out.count ? $0.score : $0.score - 2 } ?? above - 2
-            let geometry = beam.geometry(points, word: m.word) ?? (ref?.distance ?? 0) + 20
-            out.insert(SwipeCandidate(word: m.word, score: (above + below) / 2, distance: geometry,
-                                      logFreq: m.logFreq, isKnown: true), at: slot)
+            let score = (above + below) / 2
+            let w = m.word.lowercased()
+            let cost = beam.model.wordCost(w) ?? beam.model.wordCost(w.filter { $0 != "-" && $0 != "'" })
+            let language = -beam.params.wordWeight * (cost ?? beam.params.unknownWordCost)
+            let geometry = beam.geometry(points, word: m.word) ?? max(0, language - score)
+            out.insert(SwipeCandidate(word: m.word, score: score, distance: geometry,
+                                      logFreq: language, isKnown: true), at: slot)
             slot += 1
         }
         return beam.model.preferredSpellings(out, limit: limit)

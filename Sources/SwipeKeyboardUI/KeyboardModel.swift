@@ -354,7 +354,8 @@ public final class KeyboardModel: ObservableObject {
             return
         }
         // Computed before the tap: the quote's alternates depend on what precedes it.
-        let alts = alternates(for: key)
+        // Not for е: "ее", "сильнее" have two in a row; ё stays on the long press.
+        let alts = key.kind == .letter("е") ? [] : alternates(for: key)
         tap(key)
         if !alts.isEmpty, let typed = engine.contextBeforeCursor.last {
             tapRun = TapRun(kind: key.kind, alternates: alts, count: 1, typed: typed, date: now)
@@ -380,7 +381,7 @@ public final class KeyboardModel: ObservableObject {
         touches[id] = t
     }
 
-    /// Long-press alternates, also picked by double and triple taps: ё, ъ,
+    /// Long-press alternates, also picked by double and triple taps (except ё): ё, ъ,
     /// dashes for the hyphen, guillemets for the quote (the opening one first
     /// after a space or at the start, the closing one first otherwise).
     public func alternates(for key: Key) -> [Character] {

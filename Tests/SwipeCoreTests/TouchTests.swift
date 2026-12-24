@@ -119,6 +119,15 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(buf.text, "ёеЁ")
     }
 
+    func testDoubleTapAlternatesExceptYo() {
+        // "сильнее": two quick taps on е stay "ее"; ь still turns into ъ.
+        for label in ["е", "е", "ь", "ь"] {
+            let p = center(label)
+            model.touchBegan(id: 1, at: p); model.touchEnded(id: 1, at: p)
+        }
+        XCTAssertEqual(buf.text, "ееъ")
+    }
+
     func testRealSwipeStillDecodes() {
         let pts = "привет".map { center(String($0)) }
         model.touchBegan(id: 1, at: pts[0])
