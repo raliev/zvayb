@@ -42,6 +42,7 @@ struct ContentView: View {
                 }
                 Section {
                     NavigationLink("Swipe typing and log") { TuningView() }
+                    NavigationLink("Handwriting calibration") { CalibrationGameView() }
                     NavigationLink("Voice input and Claude") { SettingsView() }
                 } footer: {
                     Text("🎤 on the keyboard dictates text; 📷 does the same and adds your latest screenshot as context. Claude rewrites or translates it into the keyboard’s language.")

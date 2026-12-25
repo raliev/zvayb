@@ -110,6 +110,17 @@ public final class KeyboardModel: ObservableObject {
     /// Set by the host; nil disables learning.
     public var personalSwipes: [String: PersonalSwipes] = [:]
 
+    // MARK: Handwriting profile (calibration game)
+
+    /// Personal handwriting models per language id (`profile_ru.json`,
+    /// `profile_en.json` in the App Group). When set, every swipe is shifted
+    /// by the per-row aim offset, pass tolerances are scaled by the personal
+    /// spread, candidates are re-scored with the personal turn model, and the
+    /// tempo is seeded from the calibrated speed once. Set by the host.
+    public var profiles: [String: HandwritingProfile] = [:]
+    /// The tempo was seeded from a profile already (once per model lifetime).
+    private var tempoSeeded = false
+
     private let queue = DispatchQueue(label: "swipe.decode", qos: .userInteractive)
     /// Drags shorter than this (key widths) are taps.
     private let tapSlop: Float = 0.45
@@ -408,7 +419,7 @@ public final class KeyboardModel: ObservableObject {
     }
 
     private func decodeSwipe(_ points: [Pt], times: [TimeInterval]) {
-        if phraseMode { decodePhrase(points); return }
+        if phraseMode { decodePhrase(points, times: times); return }
         lastSwipeWasPhrase = false
         let index = languageIndex
         let pack = packs[index]
@@ -420,15 +431,35 @@ public final class KeyboardModel: ObservableObject {
         let context = scorer == nil ? "" : engine.contextBeforeCursor
         let retry = retryFusion ? engine.retryEvidence : nil
         let tuning = tuning, tempo = tempoAdaptation ? tempo : nil
+        let profile = profiles[pack.language.id]
+        let tempoModel = tempo
         queue.async { [weak self] in
             let t = Date()
             let adjust = tempo?.adjustment(points: points, times: times) ?? .neutral
             tuning.apply(to: pack.decoder, tempo: adjust)
+            // Personal model (cal.md, «Применение»): the profile file only
+            // exists once the game saved it, so it applies by default; the
+            // applied flags can switch individual parts off after a replay
+            // check. The journal keeps the raw points; only the decode sees
+            // the shifted ones.
+            var decodePoints = points
+            if let profile {
+                if self?.tempoSeeded != true, profile.applied["tempo"] != false, let tempoModel {
+                    profile.seed(into: tempoModel)
+                    self?.tempoSeeded = true
+                }
+                if profile.applied["shift"] != false { decodePoints = profile.shifted(points) }
+                if profile.applied["tolerances"] != false { profile.applyTolerances(to: pack.decoder) }
+            }
             weights.context *= adjust.language
             weights.prior *= adjust.language
             let wide = scorer != nil || personal != nil || retry != nil
-            var candidates = decoder.decode(points, limit: wide ? 16 : 8)
+            var candidates = decoder.decode(decodePoints, limit: wide ? 16 : 8)
             if let personal { candidates = personal.apply(candidates, points: points) }
+            if let profile, profile.applied["tolerances"] != false {
+                // ProfileRescore shifts the raw points itself.
+                candidates = profile.rescore(candidates, points: points, layout: pack.layout)
+            }
             if let retry, let beam = Self.beam(of: pack.decoder) {
                 candidates = RetryFusion.apply(candidates, points: points, retry: retry, beam: beam)
             }
@@ -459,12 +490,12 @@ public final class KeyboardModel: ObservableObject {
                 self.lastDecodeMs = ms
                 if overridden { self.noteDecodeTiming(ms) }
                 if scorer != nil { self.noteContextTiming(lmMs) }
-                self.engine.swipe(points: points, candidates: candidates)
+                self.engine.swipe(points: points, times: times, candidates: candidates)
             }
         }
     }
 
-    private func decodePhrase(_ points: [Pt]) {
+    private func decodePhrase(_ points: [Pt], times: [TimeInterval]) {
         let index = languageIndex
         let pack = packs[index]
         let scorer = contextScorer
@@ -494,7 +525,7 @@ public final class KeyboardModel: ObservableObject {
                 self.lastCandidates = candidates
                 self.lastDecodeMs = ms
                 self.lastSwipeWasPhrase = true
-                self.engine.swipe(points: points, candidates: candidates)
+                self.engine.swipe(points: points, times: times, candidates: candidates)
             }
         }
     }

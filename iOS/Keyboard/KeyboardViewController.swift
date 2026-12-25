@@ -65,7 +65,22 @@ final class KeyboardViewController: UIInputViewController {
         model.tempoAdaptation = d?.object(forKey: VoiceBridge.tempoAdaptationKey) as? Bool ?? true
         journalEnabled = d?.object(forKey: VoiceBridge.swipeLogKey) as? Bool ?? true
         journalLimit = d?.object(forKey: VoiceBridge.swipeLogLimitKey) as? Int ?? VoiceBridge.defaultSwipeLogLimit
+        updateProfiles(model)
         updateContextModel()
+    }
+
+    /// Loads the handwriting profiles (calibration game output) from the App
+    /// Group. A profile from another keyboard width is ignored: the model is
+    /// tied to the keyboard it was measured on (cal.md).
+    private func updateProfiles(_ model: KeyboardModel) {
+        var profiles: [String: HandwritingProfile] = [:]
+        for lang in ["ru", "en"] {
+            guard let url = VoiceBridge.handwritingProfileURL(language: lang),
+                  let p = HandwritingProfile.load(url: url),
+                  abs(p.keyboardWidth - (model.packs.first?.layout.width ?? 11)) < 0.01 else { continue }
+            profiles[lang] = p
+        }
+        model.profiles = profiles
     }
 
     override func didReceiveMemoryWarning() {

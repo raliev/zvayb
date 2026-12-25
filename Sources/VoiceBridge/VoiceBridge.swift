@@ -32,6 +32,18 @@ public enum VoiceBridge {
     public static func personalSwipesURL(language: String) -> URL? {
         container?.appendingPathComponent("personal_\(language).json")
     }
+
+    /// Handwriting profile per language (calibration game output), shared so
+    /// the keyboard reads it on every swipe.
+    public static func handwritingProfileURL(language: String) -> URL? {
+        container?.appendingPathComponent("profile_\(language).json")
+    }
+
+    /// Every calibration attempt ever made, JSONL (cal.md, «Журнал попыток»).
+    public static var calibrationAttemptsURL: URL? {
+        container?.appendingPathComponent("calibration_attempts.jsonl")
+    }
+
     /// Swipe journal on/off (default on) and how many swipes it keeps.
     public static let swipeLogKey = "swipeLogEnabled"
     public static let swipeLogLimitKey = "swipeLogLimit"

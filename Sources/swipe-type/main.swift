@@ -16,7 +16,9 @@ import SwipeLM
 // Compare two runs: scripts/swipe_type/compare.py runs/before runs/after
 //
 // Options: --samples 5 (swipes per word, each with its own noise)  --seed 1
-//          --profile careful|normal|sloppy (default normal), or --noise 0.35 --cut 0.2
+//          --profile careful|normal|sloppy (default normal) or --profile profile_ru.json
+//          (a personal profile from the calibration game: per-row aim, spread,
+//          angle-dependent cut, skips, start/end, speed), or --noise 0.35 --cut 0.2
 //          --lm DIR | --no-lm   context model (default iOS/LM)
 //          --nn DIR | --no-nn   neural decoder for Russian (default iOS/NN)
 //          --ctx-weight 1.0 --prior-weight 0.3 (DecoderTuning defaults)
@@ -57,10 +59,23 @@ let seed = UInt64(opt("--seed").flatMap(Int.init) ?? 1)
 let samples = max(1, opt("--samples").flatMap(Int.init) ?? 5)
 /// Finger sloppiness: aim error (key widths) and corner-cutting.
 let profiles: [String: (noise: Float, cut: Float)] = ["careful": (0.22, 0), "normal": (0.35, 0.2), "sloppy": (0.4, 0.3)]
-let profileName = opt("--noise") != nil || opt("--cut") != nil ? "custom" : opt("--profile") ?? "normal"
-guard let profile = profileName == "custom" ? (0, 0) : profiles[profileName] else { fail("profiles: careful, normal, sloppy") }
-let noise = opt("--noise").flatMap(Float.init) ?? profile.noise
-let cut = opt("--cut").flatMap(Float.init) ?? profile.cut
+/// A personal profile JSON (from the calibration game) replaces all three
+/// numbers with the person's own model: per-row aim, spread, angle-dependent
+/// cut, skips, start/end offsets and speed (cal.md, «--profile personal.json»).
+let personalPath = opt("--profile")
+let personal: HandwritingProfile? = personalPath.map { path in
+    guard path.hasSuffix(".json"),
+          let prof = HandwritingProfile.load(url: URL(fileURLWithPath: path)) else {
+        fail("--profile: expected careful|normal|sloppy or a path to a profile JSON (\(path))")
+    }
+    return prof
+}
+let profileName = opt("--noise") != nil || opt("--cut") != nil ? "custom"
+    : personal != nil ? "personal(\(URL(fileURLWithPath: personalPath!).lastPathComponent))"
+    : opt("--profile") ?? "normal"
+guard personal != nil || profileName == "custom" || profiles[profileName] != nil else { fail("profiles: careful, normal, sloppy, or --profile file.json") }
+let noise = opt("--noise").flatMap(Float.init) ?? profiles[profileName]?.noise ?? 0
+let cut = opt("--cut").flatMap(Float.init) ?? profiles[profileName]?.cut ?? 0
 let compute: MLComputeUnits = opt("--compute") == "all" ? .all : .cpuOnly
 var tuning = DecoderTuning.defaults
 if let w = opt("--ctx-weight").flatMap(Float.init) { tuning.contextWeight = w }
@@ -98,16 +113,8 @@ func fnv1a(_ s: String) -> UInt64 {
     return h
 }
 
-/// Catmull-Rom spline through jittered key centres; `cut` pulls turns towards their neighbours.
-func synthesize(_ keys: [Pt], rng: inout Rng) -> [Pt] {
-    var ctrl = keys.map { Pt($0.x + rng.gauss() * noise, $0.y + rng.gauss() * noise) }
-    if cut > 0, ctrl.count > 2 {
-        let orig = ctrl
-        for i in 1..<(orig.count - 1) {
-            let mid = (orig[i - 1] + orig[i + 1]) * 0.5
-            ctrl[i] = orig[i] + (mid - orig[i]) * cut
-        }
-    }
+/// Catmull-Rom spline through the control points.
+func spline(_ ctrl: [Pt]) -> [Pt] {
     guard ctrl.count >= 2 else { return ctrl }
     let ext = [ctrl[0]] + ctrl + [ctrl[ctrl.count - 1]]
     var out: [Pt] = []
@@ -125,18 +132,99 @@ func synthesize(_ keys: [Pt], rng: inout Rng) -> [Pt] {
     return out
 }
 
+/// Catmull-Rom spline through jittered key centres; `cut` pulls turns towards their neighbours.
+func synthesize(_ keys: [Pt], rng: inout Rng) -> [Pt] {
+    var ctrl = keys.map { Pt($0.x + rng.gauss() * noise, $0.y + rng.gauss() * noise) }
+    if cut > 0, ctrl.count > 2 {
+        let orig = ctrl
+        for i in 1..<(orig.count - 1) {
+            let mid = (orig[i - 1] + orig[i + 1]) * 0.5
+            ctrl[i] = orig[i] + (mid - orig[i]) * cut
+        }
+    }
+    return spline(ctrl)
+}
+
+/// Synthetic swipes from a personal profile (cal.md): per-row aim offset plus
+/// along/across spread, the angle-dependent corner cut, skipped letters, the
+/// start/end offsets, and per-point times from the profile's speed. The result
+/// is what the person's finger would produce on this keyboard.
+func synthesizePersonal(_ keys: [Int], centers: [Pt], layout: KeyboardLayout,
+                        prof: HandwritingProfile, rng: inout Rng) -> (points: [Pt], times: [Double]) {
+    // Skipped letters: the trajectory misses them (never the first or last).
+    var keep: [Int] = []
+    for i in centers.indices {
+        if i == 0 || i == centers.count - 1 || Float.random(in: 0..<1, using: &rng) >= prof.skipRate {
+            keep.append(i)
+        }
+    }
+    if keep.count < 2 { keep = [0, centers.count - 1] }
+    var ctrl = keep.map { centers[$0] }
+
+    // Aim: the row offset, then spread along and across the path.
+    for i in ctrl.indices {
+        let o = prof.aimOffset(atY: ctrl[i].y)
+        ctrl[i] = Pt(ctrl[i].x + o.dx, ctrl[i].y + o.dy)
+        let dir: Pt
+        if i == 0 { dir = TraceAnalyzer.unit(ctrl[1] - ctrl[0]) }
+        else if i == ctrl.count - 1 { dir = TraceAnalyzer.unit(ctrl[i] - ctrl[i - 1]) }
+        else { dir = TraceAnalyzer.unit(ctrl[i + 1] - ctrl[i - 1]) }
+        let across = Pt(-dir.y, dir.x)
+        let along = rng.gauss() * prof.sigmaAlong
+        let side = rng.gauss() * prof.sigmaAcross
+        ctrl[i] = Pt(ctrl[i].x + dir.x * along + across.x * side,
+                     ctrl[i].y + dir.y * along + across.y * side)
+    }
+
+    // Angle-dependent corner cut: the shortfall inside each turn.
+    if ctrl.count > 2 {
+        let orig = ctrl
+        for i in 1..<(orig.count - 1) {
+            let (angle, inward) = TraceAnalyzer.turn(at: i, centers: orig)
+            let shortfall = prof.cut(atAngle: angle)
+            guard shortfall > 0 else { continue }
+            ctrl[i] = orig[i] + inward * min(shortfall, orig[i].dist((orig[i - 1] + orig[i + 1]) * 0.5) * 0.9)
+        }
+    }
+
+    // Start and end: where the finger lands relative to the first/last letter.
+    ctrl[0] = Pt(ctrl[0].x + prof.startDX, ctrl[0].y + prof.startDY)
+    ctrl[ctrl.count - 1] = Pt(ctrl[ctrl.count - 1].x + prof.endDX, ctrl[ctrl.count - 1].y + prof.endDY)
+
+    let points = spline(ctrl)
+
+    // Times: speed around the person's typical, slower on turns.
+    var speed = max(1, prof.typicalSpeed * (1 + rng.gauss() * prof.speedSpread))
+    if prof.turnSpeedRatio > 0, prof.turnSpeedRatio < 1 {
+        // Slower through the sharpest turns.
+        speed *= 1 + (1 - prof.turnSpeedRatio) * 0.5
+    }
+    var times: [Double] = [0]
+    var cum: Float = 0
+    for i in 1..<points.count {
+        cum += points[i].dist(points[i - 1])
+        times.append(Double(cum / speed) * 1000)
+    }
+    return (points, times)
+}
+
 // MARK: Pipeline (KeyboardModel.decodeSwipe without retries, personal memory and tempo)
 
 struct Pipeline {
     let pack: LanguagePack
     let decoder: SwipeDecoder
     let morph: MorphModel
+    /// Personal handwriting model, applied like the keyboard does: tolerances
+    /// scaled once, aim offset shifted per swipe, candidates re-scored.
+    let profile: HandwritingProfile?
 
-    init(_ language: Language) throws {
+    init(_ language: Language, profile: HandwritingProfile? = nil) throws {
         pack = try LanguagePack.bundled(language)
         guard let beam = (pack.decoder as? HybridDecoder)?.beam else { fail("unexpected decoder") }
         morph = beam.model
         tuning.apply(to: pack.decoder)
+        self.profile = profile
+        if let profile { profile.applyTolerances(to: pack.decoder) }
         // The app uses the neural decoder for Russian only.
         if language == .russian, let nnDir {
             let encoder = try SwipeEncoderModel(directory: nnDir, computeUnits: compute)
@@ -148,7 +236,13 @@ struct Pipeline {
 
     /// Candidates without and with the context model.
     func decode(_ points: [Pt], context: String, lm: ContextLM?) -> (plain: [SwipeCandidate], ranked: [SwipeCandidate]) {
-        var cands = decoder.decode(points, limit: lm == nil ? 8 : 16)
+        let pts = profile?.shifted(points) ?? points
+        var cands = decoder.decode(pts, limit: lm == nil ? 8 : 16)
+        if let profile {
+            // ProfileRescore shifts the raw points itself; offline tools apply
+            // the full personal model, so the applied flags do not gate it.
+            cands = profile.rescore(cands, points: points, layout: pack.layout)
+        }
         cands = morph.preferredSpellings(cands)
         var ranked = cands
         if let lm, cands.count > 1 {
@@ -163,7 +257,7 @@ let lm: ContextLM? = try lmDir.map { try ContextLM(directory: $0, computeUnits: 
 var pipelines: [String: Pipeline] = [:]
 func pipeline(_ l: Language) throws -> Pipeline {
     if let p = pipelines[l.id] { return p }
-    let p = try Pipeline(l)
+    let p = try Pipeline(l, profile: personal)
     pipelines[l.id] = p
     return p
 }
@@ -234,6 +328,8 @@ struct Sample: Encodable {
     /// ok / pick / form / miss with the context model; plainCls: without it.
     let cls: String, rank: Int?, plainCls: String
     let points: [[Float]]
+    /// Milliseconds from swipe start per point; nil without a personal profile.
+    let times: [Float]?
     let cands: [Cand]
     /// Candidates before context re-ranking.
     let plain: [String]
@@ -345,7 +441,17 @@ for (d, path) in inputs.enumerated() {
         var list: [Sample] = []
         for k in 0..<samples {
             var rng = Rng(s: fnv1a("\(seed)\u{1}\(lower)\u{1}\(occurrence)\u{1}\(k)"))
-            let points = synthesize(keys.map { p.pack.layout.keys[$0].center }, rng: &rng)
+            let centers = keys.map { p.pack.layout.keys[$0].center }
+            let points: [Pt]
+            var times: [Float]?
+            if let personal {
+                let synth = synthesizePersonal(keys, centers: centers, layout: p.pack.layout,
+                                               prof: personal, rng: &rng)
+                points = synth.points
+                times = synth.times.map { Float(($0 * 1000).rounded() / 1000) }
+            } else {
+                points = synthesize(centers, rng: &rng)
+            }
             let (plain, ranked) = p.decode(points, context: context, lm: lm)
             let (cls, rank) = classify(tok.text, ranked)
             let (plainCls, _) = classify(tok.text, plain)
@@ -356,6 +462,7 @@ for (d, path) in inputs.enumerated() {
             if plainCls == "ok", cls != "ok" { summary.contextBreaks += 1 }
             func r(_ v: Float) -> Float { (v * 1000).rounded() / 1000 }
             list.append(Sample(cls: cls, rank: rank, plainCls: plainCls, points: points.map { [r($0.x), r($0.y)] },
+                               times: times,
                                cands: ranked.map { Cand(w: $0.word, s: r($0.score), d: r($0.distance), f: r($0.logFreq), k: $0.isKnown) },
                                plain: plain.map(\.word)))
         }
@@ -385,7 +492,8 @@ func board(_ layout: KeyboardLayout) -> Board {
 let iso = ISO8601DateFormatter()
 let meta = Meta(tool: "swipe-type", format: 1, date: iso.string(from: Date()),
                 git: git(["rev-parse", "--short", "HEAD"]), gitDirty: !git(["status", "--porcelain", "--untracked-files=no"]).isEmpty,
-                seed: seed, samples: samples, profile: profileName, noise: noise, cut: cut,
+                seed: seed, samples: samples, profile: profileName,
+                noise: personal?.sigmaAlong ?? noise, cut: personal?.cuts.first?.cut ?? cut,
                 contextModel: lmDir?.path.replacingOccurrences(of: repo.path + "/", with: ""),
                 neuralDecoder: nnDir?.path.replacingOccurrences(of: repo.path + "/", with: ""),
                 ctxWeight: tuning.contextWeight, priorWeight: tuning.contextPrior,

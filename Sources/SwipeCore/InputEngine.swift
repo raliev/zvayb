@@ -23,6 +23,9 @@ public struct SwipeSample: Codable, Sendable {
     }
 
     public var points: [Pt]
+    /// Event time of each point in seconds from the swipe start (the journal
+    /// keeps them since cal.md needs speed estimates); nil in old logs.
+    public var times: [TimeInterval]?
     /// Word in the text when the swipe was resolved, lowercased.
     public var word: String
     public var candidates: [String]
@@ -34,9 +37,11 @@ public struct SwipeSample: Codable, Sendable {
     public var context: String?
     public var date: Date?
 
-    public init(points: [Pt], word: String, candidates: [String], outcome: Outcome? = nil, chosen: Int? = nil,
+    public init(points: [Pt], times: [TimeInterval]? = nil, word: String, candidates: [String],
+                outcome: Outcome? = nil, chosen: Int? = nil,
                 language: String? = nil, context: String? = nil, date: Date? = nil) {
         self.points = points
+        self.times = times
         self.word = word
         self.candidates = candidates
         self.outcome = outcome
@@ -114,6 +119,7 @@ public final class InputEngine {
 
     private struct PendingSwipe {
         var points: [Pt]
+        var times: [TimeInterval]?
         var candidates: [SwipeCandidate]
         var spaced: Bool
         var inserted: String
@@ -201,7 +207,7 @@ public final class InputEngine {
 
     // MARK: Swipes
 
-    public func swipe(points: [Pt], candidates: [SwipeCandidate]) {
+    public func swipe(points: [Pt], times: [TimeInterval]? = nil, candidates: [SwipeCandidate]) {
         commitPending()
         finishEdit()
         // Swiping again right after deleting a swipe is a retry; anything typed in between ends it.
@@ -219,7 +225,7 @@ public final class InputEngine {
         output.insertText(text)
         if shift == .once { shift = .off }
 
-        pending = PendingSwipe(points: points, candidates: Array(candidates.prefix(8)),
+        pending = PendingSwipe(points: points, times: times, candidates: Array(candidates.prefix(8)),
                                spaced: spaced, inserted: text, casing: casing, context: String(ctx.suffix(80)))
         suggestions = Array(candidates.prefix(5).map(\.word))
         activeSuggestion = 0
@@ -369,7 +375,7 @@ public final class InputEngine {
 
     private func report(_ p: PendingSwipe, _ outcome: SwipeSample.Outcome) {
         let word = (p.spaced ? String(p.inserted.dropFirst()) : p.inserted).lowercased()
-        onSwipeCommitted?(SwipeSample(points: p.points, word: word, candidates: p.candidates.map(\.word), outcome: outcome,
+        onSwipeCommitted?(SwipeSample(points: p.points, times: p.times, word: word, candidates: p.candidates.map(\.word), outcome: outcome,
                                       chosen: p.chosen, language: languageID, context: p.context, date: p.date))
         guard outcome != .deleted else { return }
         if outcome == .kept { p.chosen > 0 ? onSwipeCorrected?(p.points, word) : onSwipeConfirmed?(p.points, word) }

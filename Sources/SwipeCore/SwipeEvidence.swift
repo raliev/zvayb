@@ -154,6 +154,17 @@ public final class SwipeTempo: @unchecked Sendable {
         return adjustment(ratio: ratio)
     }
 
+    /// Seeds the typical speed from a calibrated profile (cal.md: the game's
+    /// speed estimate replaces the running mean once, so a new install starts
+    /// from the person's real speed instead of the 9 kw/s default).
+    public func setTypical(_ v: Float) {
+        guard v > 0 else { return }
+        lock.lock()
+        typical = v
+        defaults?.set(Double(v), forKey: Self.typicalKey)
+        lock.unlock()
+    }
+
     public func adjustment(ratio: Float) -> Adjustment {
         let p = params
         let l: Float
