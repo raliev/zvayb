@@ -120,6 +120,13 @@ public final class KeyboardModel: ObservableObject {
     public var profiles: [String: HandwritingProfile] = [:]
     /// The tempo was seeded from a profile already (once per model lifetime).
     private var tempoSeeded = false
+    /// Every decoded swipe with its raw points, times (seconds, from the
+    /// touch clock) and final candidates, before the engine inserts the top
+    /// one. The calibration game listens here, so it scores exactly what this
+    /// keyboard sees and decodes.
+    public var onSwipeDecoded: ((_ points: [Pt], _ times: [TimeInterval], _ candidates: [SwipeCandidate]) -> Void)?
+    /// The finger lifted off a swipe and decoding started (main thread).
+    public var onSwipeEnded: (() -> Void)?
 
     private let queue = DispatchQueue(label: "swipe.decode", qos: .userInteractive)
     /// Drags shorter than this (key widths) are taps.
@@ -419,6 +426,7 @@ public final class KeyboardModel: ObservableObject {
     }
 
     private func decodeSwipe(_ points: [Pt], times: [TimeInterval]) {
+        onSwipeEnded?()
         if phraseMode { decodePhrase(points, times: times); return }
         lastSwipeWasPhrase = false
         let index = languageIndex
@@ -490,6 +498,7 @@ public final class KeyboardModel: ObservableObject {
                 self.lastDecodeMs = ms
                 if overridden { self.noteDecodeTiming(ms) }
                 if scorer != nil { self.noteContextTiming(lmMs) }
+                self.onSwipeDecoded?(points, times, candidates)
                 self.engine.swipe(points: points, times: times, candidates: candidates)
             }
         }
@@ -525,6 +534,7 @@ public final class KeyboardModel: ObservableObject {
                 self.lastCandidates = candidates
                 self.lastDecodeMs = ms
                 self.lastSwipeWasPhrase = true
+                self.onSwipeDecoded?(points, times, candidates)
                 self.engine.swipe(points: points, times: times, candidates: candidates)
             }
         }

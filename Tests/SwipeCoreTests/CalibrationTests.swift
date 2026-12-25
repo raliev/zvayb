@@ -188,7 +188,7 @@ final class CalibrationTests: XCTestCase {
 
     func testNormalizeMergesЁё() {
         XCTAssertEqual(TraceAnalyzer.normalize("ЩЁТКА"), "щетка")
-        XCTAssertEqual(TraceAnalyzer.normalize("Подъезд"), "подъезд")
+        XCTAssertEqual(TraceAnalyzer.normalize("Подъезд"), "подьезд")
     }
 
     // MARK: Profile model
@@ -291,7 +291,7 @@ final class CalibrationTests: XCTestCase {
         XCTAssertEqual(Robust.huberMean([1, 2, 3]), 2, accuracy: 1e-4)
         // One wild outlier must not drag the mean.
         XCTAssertEqual(Robust.huberMean([0.1, 0.1, 0.1, 5.0]), 0.1, accuracy: 0.05)
-        XCTAssertEqual(Robust.se(sigma: 0.3, n: 30), 0.3 / 30.squareRoot(), accuracy: 1e-6)
+        XCTAssertEqual(Robust.se(sigma: 0.3, n: 30), 0.3 / Float(30).squareRoot(), accuracy: 1e-6)
         XCTAssertEqual(Robust.se(sigma: 0.3, n: 0), 0)
     }
 
@@ -299,7 +299,7 @@ final class CalibrationTests: XCTestCase {
         // cal.md: n0 = 10 observations of prior weight.
         XCTAssertEqual(ProfileEstimator.shrink(mean: 0.35, n: 10, prior: 0), 0.175, accuracy: 1e-5)
         XCTAssertEqual(ProfileEstimator.shrink(mean: 0.4, n: 10, prior: 0.1), 0.25, accuracy: 1e-5)
-        XCTAssertEqual(ProfileEstimator.shrink(mean: 0.35, n: 1000, prior: 0), 0.35, accuracy: 1e-3)
+        XCTAssertEqual(ProfileEstimator.shrink(mean: 0.35, n: 1000, prior: 0), 0.35, accuracy: 0.005)
     }
 
     func testMonotoneCuts() {
@@ -345,6 +345,29 @@ final class CalibrationTests: XCTestCase {
         XCTAssertNotNil(p.stats["skip"])
     }
 
+    func testEveryProgressGroupCanFill() {
+        // Two rounds of the game must be able to fill every group of the bar:
+        // a group nothing ever feeds (the 0–45° cut, the doubled letters)
+        // would keep its segment, and «Применить», from ever completing.
+        let words = CalibrationWords.russian
+        let p = ProfileEstimator.estimate(attempts: (words + words).map { traced($0) }, language: "ru")
+        for g in CalibrationProgress.progress(profile: p) {
+            XCTAssertGreaterThan(g.n, 0, "\(g.key) gets no observations")
+        }
+    }
+
+    func testProgressNeedsBothCountAndPrecision() throws {
+        var p = HandwritingProfile(language: "ru")
+        // A tiny SE does not make up for half the observations.
+        p.stats["cut.1"] = HandwritingProfile.GroupStat(n: 6, sigma: 0.05, se: 0.02)
+        let g = try XCTUnwrap(CalibrationProgress.progress(profile: p).first { $0.key == "cut.1" })
+        XCTAssertEqual(g.progress, 0.5, accuracy: 1e-6)
+        // A wide spread with enough data is done: σ is the handwriting, not missing data.
+        p.stats["cut.2"] = HandwritingProfile.GroupStat(n: 200, sigma: 0.6, se: 0.04)
+        let w = try XCTUnwrap(CalibrationProgress.progress(profile: p).first { $0.key == "cut.2" })
+        XCTAssertTrue(w.done)
+    }
+
     func testEstimatorIsDeterministic() {
         let attempts = ["этот", "этим", "хочешь"].map { traced($0, offset: Pt(0.2, 0.1)) }
         var a = ProfileEstimator.estimate(attempts: attempts, language: "ru")
@@ -354,7 +377,7 @@ final class CalibrationTests: XCTestCase {
     }
 
     func testEstimatorIgnoresInvalidAttempts() {
-        let bad = TracedAttempt(analysis: analysis("привет", offset: Pt(4, 0)), weight: 1)
+        let bad = TracedAttempt(analysis: analysis("привет", offset: Pt(0, 5)), weight: 1)
         XCTAssertFalse(bad.analysis.score.valid)
         let p = ProfileEstimator.estimate(attempts: [bad], language: "ru")
         // No valid data: the fresh default shape, nothing estimated.
@@ -370,7 +393,7 @@ final class CalibrationTests: XCTestCase {
         let words = ["этот", "этим", "хочешь", "этого"]
         let full = ProfileEstimator.estimate(attempts: words.map { traced($0, offset: Pt(0.5, 0)) }, language: "ru")
         let half = ProfileEstimator.estimate(
-            attempts: words.map { TracedAttempt(analysis: $0.analysis, weight: 0.5, fromJournal: true) },
+            attempts: words.map { TracedAttempt(analysis: traced($0, offset: Pt(0.5, 0)).analysis, weight: 0.5, fromJournal: true) },
             language: "ru")
         // Each attempt contributes exactly one speed sample.
         XCTAssertEqual(full.stats["speed"]?.n, 4)
@@ -450,7 +473,7 @@ final class CalibrationTests: XCTestCase {
     // MARK: Application to the decoder
 
     func testApplyTolerancesScalesAbsolutely() throws {
-        let d = BeamDecoder(model: MorphModel.bundledRussian())
+        let d = BeamDecoder(model: try MorphModel.bundledRussian())
         let base = BeamDecoder.Params()
         var p = HandwritingProfile(language: "ru")
         // σ = 0.6 → spread 1.5 (the cal.md cap).

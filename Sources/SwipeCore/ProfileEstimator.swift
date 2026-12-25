@@ -21,7 +21,9 @@ public enum Robust {
     public static func huberMean(_ values: [Float], weights: [Float]? = nil, delta: Float = 1.345) -> Float {
         guard !values.isEmpty else { return 0 }
         let w = weights ?? [Float](repeating: 1, count: values.count)
-        var mean = weightedMean(values, w)
+        // Start from the median: with a zero MAD the weighted mean would sit
+        // between the inliers and the outlier and never get back.
+        var mean = median(values)
         let scale = max(madSpread(values), 1e-6)
         for _ in 0..<3 {
             var num: Float = 0, den: Float = 0
@@ -74,6 +76,8 @@ public enum ProfileEstimator {
     /// Shrinkage prior strength: a group is pulled toward its prior with the
     /// weight of n0 observations (cal.md: n0 = 10).
     public static let priorN: Float = 10
+    /// Smallest turn that counts toward the cut curve (bucket 0–45°).
+    static let minCutAngle: Float = 15
 
     public static func estimate(attempts: [TracedAttempt], language: String = "ru") -> HandwritingProfile {
         var profile = HandwritingProfile(language: language)
@@ -106,7 +110,9 @@ public enum ProfileEstimator {
                     along.append(l.along)
                     across.append(l.across)
                 }
-                if l.turnAngle >= 45, l.distance <= TraceAnalyzer.skippedBeyond {
+                // From 15°: below it the bisector (and so the inside of the
+                // turn) is not defined well enough to tell a cut from noise.
+                if l.turnAngle >= minCutAngle, l.distance <= TraceAnalyzer.skippedBeyond {
                     let bucket = HandwritingProfile.cutBucket(forAngle: l.turnAngle)
                     // The cut is the shortfall inside the turn; a negative
                     // along (overshoot) says nothing about the cut.
@@ -237,10 +243,10 @@ public enum ProfileEstimator {
     /// Effective number of observations: journal swipes count half (cal.md:
     /// their spread and cuts come out biased low), so weights sum into n.
     static func effN(_ samples: [(Float, Float, Float)]) -> Int {
-        Int(samples.reduce(0) { $0 + $0.2 }.rounded())
+        Int(samples.reduce(Float(0)) { $0 + $1.2 }.rounded())
     }
     static func effN2(_ samples: [(Float, Float)]) -> Int {
-        Int(samples.reduce(0) { $0 + $0.1 }.rounded())
+        Int(samples.reduce(Float(0)) { $0 + $1.1 }.rounded())
     }
 
     /// Pulls a group mean toward the prior with the weight of `priorN`
@@ -266,7 +272,7 @@ public enum ProfileEstimator {
             // Consistency (cal.md): the even and odd attempts of a group must
             // agree within two SE, otherwise the group mixes two handwritings.
             var even: [Float] = [], odd: [Float] = []
-            for (i, s) in samples.enumerated() { (i % 2 == 0 ? &even : &odd).append(s) }
+            for (i, s) in samples.enumerated() { if i % 2 == 0 { even.append(s) } else { odd.append(s) } }
             if even.count >= 4, odd.count >= 4 {
                 let me = Robust.huberMean(even), mo = Robust.huberMean(odd)
                 let see = Robust.se(sigma: Robust.madSpread(even), n: Float(even.count))
@@ -294,8 +300,11 @@ public struct GroupProgress: Equatable, Sendable {
     public var progress: Float
     public var homogeneous: Bool?
 
+    /// Enough data: n and SE at their goals, and the halves agree. A σ above
+    /// the assumed one is the person's handwriting, not missing data: it only
+    /// means more observations are needed to reach the SE goal.
     public var done: Bool {
-        progress >= 1 && (sigma <= goalSigma || sigma == 0) && (homogeneous ?? true)
+        progress >= 1 && (homogeneous ?? true)
     }
 }
 
@@ -316,18 +325,21 @@ public enum CalibrationProgress {
         "skip": (0.05, 0.02, 120),           // binomial at p = 0.05
         "aim.edge.left": (0.3, 0.1, 10),
         "aim.edge.right": (0.3, 0.1, 10),
-        "double": (0.3, 0.1, 10),
         "path": (0.1, 0.03, 20),
     ]
 
     public static func progress(profile: HandwritingProfile) -> [GroupProgress] {
         goals.map { key, goal in
             let stat = profile.stats[key] ?? HandwritingProfile.GroupStat()
+            // cal.md: the speed SE goal is 5% of the person's own speed.
+            let goalSE = key == "speed" ? max(goal.se, 0.05 * profile.typicalSpeed) : goal.se
             let nProgress = goal.n > 0 ? Float(stat.n) / Float(goal.n) : 1
-            let seProgress = stat.se > 0 ? goal.se / stat.se : 1
-            return GroupProgress(key: key, n: stat.n, goalN: goal.n, se: stat.se, goalSE: goal.se,
+            let seProgress = stat.se > 0 ? goalSE / stat.se : 1
+            return GroupProgress(key: key, n: stat.n, goalN: goal.n, se: stat.se, goalSE: goalSE,
                                  goalSigma: goal.sigma, sigma: stat.sigma,
-                                 progress: min(1, nProgress * seProgress),
+                                 // Both goals must be met: a small SE does not
+                                 // make up for too few observations.
+                                 progress: min(1, nProgress, seProgress),
                                  homogeneous: stat.homogeneous)
         }
         .sorted { $0.key < $1.key }

@@ -62,7 +62,7 @@ let profiles: [String: (noise: Float, cut: Float)] = ["careful": (0.22, 0), "nor
 /// A personal profile JSON (from the calibration game) replaces all three
 /// numbers with the person's own model: per-row aim, spread, angle-dependent
 /// cut, skips, start/end offsets and speed (cal.md, «--profile personal.json»).
-let personalPath = opt("--profile")
+let personalPath = opt("--profile").flatMap { profiles[$0] == nil ? $0 : nil }
 let personal: HandwritingProfile? = personalPath.map { path in
     guard path.hasSuffix(".json"),
           let prof = HandwritingProfile.load(url: URL(fileURLWithPath: path)) else {

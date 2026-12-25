@@ -26,16 +26,26 @@ macOS demo app, a command-line evaluation tool, and the iOS keyboard extension.
 - **Multi-touch input.** Fast overlapping taps (rollover), shift held together
   with a letter, a space-bar trackpad for moving the cursor, backspace repeat,
   and long-press alternates (`-` → `—`, `"` → `«`/`»` depending on context,
-  `е` → `ё`).
-- **Learning from corrections.** If you delete a swiped word and type the
-  right one, or pick a lower suggestion, the keyboard remembers how you swipe
-  that word.
+  `е` → `ё`, `ь` → `ъ`; a quick second tap on `ь` gives `ъ`).
+- **ё and ъ through е and ь.** A swipe can't tell them apart, so the proper
+  spelling is offered once: `ёлка`, `ещё`, `подъезд`. When the plain spelling
+  is a word of its own (`все` / `всё`), both are offered.
+- **Learning from corrections, retries and fixes.** If you delete a swiped
+  word and type the right one, or pick a lower suggestion, the keyboard
+  remembers how you swipe that word. Optionally it also learns from swipes
+  retried until the word came out right and from endings fixed in place, and
+  forgets swipes for which you keep choosing another word.
 - **Retries are decoded together.** Delete a swiped word and swipe again:
   the new swipe is decoded together with the deleted one, and the deleted
   word is no longer offered first.
 - **Swipe speed as a "literal ↔ dictionary" knob.** A slow, careful swipe is
   read letter by letter, so surnames and words missing from the dictionary
   come through; a fast one leans on the dictionary harder.
+- **Handwriting calibration.** A 3–5 minute game in the app measures how you
+  swipe (aim offset per row, spread, how much you cut turns, start and end,
+  speed) and tunes the decoder to it after a replay check on your own swipes.
+- **Phrase mode (experimental).** Several words in one swipe, without lifting
+  the finger, scored with a word bigram model.
 - **Experimental models** that you switch on in the app: a neural swipe
   encoder (CTC) and a context model that re-ranks candidates by the preceding
   words. Each one switches itself off if it is slow or memory gets tight.
@@ -103,8 +113,16 @@ When the user corrects a word, the keyboard stores that swipe (resampled to
 32 points). A later swipe within 0.9 key widths (mean point distance) of a
 remembered one boosts that word. In the author's own swipe log, two swipes of
 the same word differ by 0.42 on average, and different words by more than 1.2
-in 99% of pairs. Only corrections are learned, so the decoder's own mistakes
-are never reinforced.
+in 99% of pairs. Swipes the decoder got right add no entries, so its own
+mistakes are never reinforced.
+
+With "Learn from retries and fixes" (on by default) the memory also learns
+from swipes deleted and retried until the word came out right (only those
+shaped like the kept word: a different shape is a change of mind) and from a
+kept word whose ending was fixed in place. Every entry has a weight: +0.5 when
+its word is kept (up to 2), halved when another word is chosen for the same
+swipe, forgotten below 0.2. A new swipe within 0.35 of a remembered one of the
+same word merges into it.
 
 ### Retries (`RetryFusion`)
 
@@ -132,6 +150,45 @@ weakens gradually, down to ×0.6 for the frequency and character models and
 to ×1.2 and ×1.5 at 1.9×. On synthetic data (`swipe-eval --tempo`), surnames
 go from 62% to 70% top-1 when swiped slowly, and sloppy swipes from 63% to 65%
 when swiped fast.
+
+### Handwriting calibration (`TraceAnalyzer`, `ProfileEstimator`, `HandwritingProfile`)
+
+The decoder's finger model used to be the same for everyone. The calibration
+game in the app (spec: [`cal.md`](cal.md), decisions:
+[`ASSUMPTIONS.md`](ASSUMPTIONS.md)) measures it per person:
+
+- **The game.** Two rounds of the same 28 Russian (24 English) words, chosen
+  to cover turn angles, segment directions and lengths, and every key. Round 1
+  shows only the score, so it measures the natural handwriting; round 2 draws
+  a review over the keys: the ideal path, the real one coloured by deviation,
+  the round-1 attempt as a ghost, and arrows to the three costliest problems.
+  The keyboard at the bottom is the extension's own `KeyboardView` and
+  `KeyboardModel` (same size and place), so the aim offset is measured on the
+  geometry you actually type on.
+- **Scoring.** `100·exp(−d²/0.5)` for the mean letter distance `d`, +20 if
+  the keyboard got the word, up to ×1.5 for speed (only when accurate),
+  −15 per missed letter, −5…−10 for a cut turn, −10 for a missed start or end,
+  −5 for an extra turn or a loop. Swipes under 150 ms or far from the word
+  are not counted; the game asks for the word again.
+- **Measurement.** Letters are aligned to the resampled trajectory
+  monotonically (dynamic programming), and each residual is split along the
+  turn's bisector (cut / overshoot) and across it.
+- **Estimation.** Huber means and 1.4826×MAD spreads, shrunk toward the
+  defaults with the weight of 10 observations. The progress bar fills per
+  group with `min(n / goalN, goalSE / SE)`; even and odd attempts must agree
+  within two SE.
+- **Application.** "Check and apply" re-decodes the last 30 attempts with and
+  without the profile and saves `profile_{ru,en}.json` to the App Group only
+  if recognition doesn't drop by more than 5 points. The keyboard then shifts
+  swipe points by the per-row aim offset before decoding, scales the pass
+  tolerances by the personal spread (0.7–1.5), re-scores candidates with turn
+  centres moved inward by the expected cut (weight 0.3), and seeds the typical
+  speed.
+
+On the author's 225 attempts the keyboard in the game recognised 91.5% of the
+words. `swipe-type` on the same words with the personal profile gives 97.3%
+(careful 99.1%, normal 78.1%, sloppy 52.2%): closer than any stock profile,
+but not yet within the 3-point target.
 
 ### Input handling
 
@@ -192,8 +249,9 @@ Sources/
   SwipeDemoMac/      macOS demo app with a candidate/debug panel
   swipe-eval/        evaluation tool (synthetic, real logs, sentence context)
   swipe-type/        types a whole text with synthetic swipes; report for scripts/swipe_type/viewer.html
+  swipe-calibrate/   builds a handwriting profile from game attempts (and the swipe journal) on the Mac
 iOS/
-  App/               container app: settings, voice session, Claude client
+  App/               container app: settings, calibration game, voice session, Claude client
   Keyboard/          keyboard extension entry point
   LM/, NN/           trained Core ML models bundled into the keyboard (context model, swipe encoder)
   project.yml        XcodeGen spec
@@ -268,7 +326,9 @@ open swipe-runs/after/report.html
 ```
 
 Every word is swiped `--samples` times (default 5) with the noise of
-`--profile careful|normal|sloppy`. Each swipe depends only on the seed, the
+`--profile careful|normal|sloppy`, or with a personal handwriting model from
+the calibration game (`--profile profile_ru.json`: per-row aim, spread,
+angle-dependent cut, skips, start/end, speed). Each swipe depends only on the seed, the
 word and its occurrence, so runs on the same texts are identical apart from
 the date and differ only where the decoder does. Results per swipe: *ok* (first
 suggestion), *pick* (among the suggestions), *form* (first suggestion has the
@@ -277,13 +337,22 @@ right stem, ending fixed by hand), *miss*. A run writes `run.json`,
 its candidates and the swipe on the keyboard; "Сравнить с…" marks words that
 got better or worse against another run.json), `words.tsv` and `summary.md`.
 
+Build a handwriting profile from the game's attempts pulled from the phone
+(`calibration_attempts.jsonl` in the App Group), optionally adding the swipe
+journal at half weight:
+
+```bash
+swift run -c release swipe-calibrate --attempts calibration_attempts.jsonl --check            # progress table
+swift run -c release swipe-calibrate --attempts calibration_attempts.jsonl --journal swipes.jsonl --out profile_ru.json
+```
+
 ## Privacy
 
 Typing never leaves the phone. Without Full Access the keyboard has no
 network access and no shared storage. Voice requests go from the app to the
 Claude API, with the transcript, up to 600 characters before the cursor, and
-the screenshot if you asked for one. The optional swipe log stays on the
-device until you export it.
+the screenshot if you asked for one. The optional swipe log, the calibration
+attempts and the handwriting profile stay on the device until you export them.
 
 ## Licenses
 

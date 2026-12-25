@@ -115,7 +115,7 @@ public enum TraceAnalyzer {
     static let cutBeyond: Float = 0.5
     static let endSlop: Float = 0.8
     /// Attempts slower than this (seconds) say nothing about handwriting.
-    static let minDuration: Float = 0.15
+    static let minDuration: TimeInterval = 0.15
     /// Mean letter distance above this: the word is not on the trajectory.
     static let maxMeanDistance: Float = 2.5
 
@@ -270,7 +270,7 @@ public enum TraceAnalyzer {
                 issues.append(Issue(kind: .turnCut, letterIndex: l.index, point: l.point, target: l.center,
                                     penalty: p, detail: String(format: "недолёт на повороте %.1f клавиши", l.along)))
             } else if l.turnAngle >= turnIssueAngle, l.along <= -cutBeyond {
-                let p = l.along <= -0.8 ? 3 : 0
+                let p: Float = l.along <= -0.8 ? 3 : 0
                 issues.append(Issue(kind: .overshoot, letterIndex: l.index, point: l.point, target: l.center,
                                     penalty: p, detail: String(format: "перелёт через поворот %.1f клавиши", -l.along)))
             }
@@ -328,7 +328,7 @@ public enum TraceAnalyzer {
         guard points.count >= 5 else { return [] }
         let doubles = letters.filter(\.repeated).map(\.center)
         var found: [Pt] = []
-        for i in 0..<(points.count - 1) {
+        for i in 0..<(points.count - 3) {
             for j in (i + 2)..<(points.count - 1) {
                 guard let x = segmentIntersection(points[i], points[i + 1], points[j], points[j + 1]) else { continue }
                 if doubles.contains(where: { $0.dist(x) < 0.8 }) { continue }

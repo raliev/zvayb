@@ -59,15 +59,22 @@ on a Mac can check it against the spec.
 - **Journal weight 0.5** as specified (line 145). The age-based rule
   («данные старше 30 дней — с половинным весом», line 133) and the slowly
   decaying bar are **not implemented**; only game/journal weighting is.
-- **«Двойные буквы» group is measured, but not estimated.** The progress goal
-  exists (`"double"` in `CalibrationProgress.goals`), and loop detection
+- **«Двойные буквы» group is measured, but not estimated.** It has no
+  progress goal (an empty goal kept the «Края» segment from ever filling),
+  and loop detection
   covers the loop half (`loopRate`, self-intersections outside doubled
   letters), but the estimator records no `"double"` stat yet: cal.md's
   «длина и время траектории около такой буквы» needs per-letter local path
   geometry that `TraceAnalyzer` does not expose. `repeatExtra` stays
   reserved (default 0, never applied); the decoder's `repeatCost` keeps its
-  default. Per line 217 this group must not block «Применить», and it
-  doesn't: a group with no data is simply never done.
+  default. Add the goal back together with the estimate.
+- **Progress and «done».** A group's bar is min(n / goalN, goalSE / SE):
+  both the count and the precision must be reached. «Done» does not require
+  σ under the assumed σ: a wider spread is the person's handwriting and only
+  means more observations for the same SE. The speed SE goal is 5% of the
+  person's own typical speed, not of the 9 kw/s default.
+- **Cut bucket 0–45°** takes turns from 15°: below that the inside of the
+  turn is not defined well enough.
 - **Homogeneity** is the even/odd split within each group (≥ 8 samples, ≥ 4
   per side, means within two combined SEs), as line 133 asks.
 - **The model check of line 143** (synthetic swipes, Kolmogorov–Смирнов) is
