@@ -134,7 +134,7 @@ private struct ApplySection: View {
             Text("Keyboard")
         } footer: {
             game.readyToApply
-                ? Text("Before applying, your recent swipes are decoded again with the profile: if the keyboard would recognize fewer words, nothing is applied.")
+                ? Text("Before applying, your last 30 game swipes are decoded again with and without the profile. It is applied if it recognizes as many words or loses at most one in twenty: a gap that small is noise.")
                 : Text("Becomes available when the first four groups are full.")
         }
     }
@@ -1035,9 +1035,8 @@ final class CalibrationGame: ObservableObject {
             }
             tuning.apply(to: pack.decoder)
 
-            let n = Float(max(1, recent.count))
-            let plainPct = Float(plainOK) / n * 100, profilePct = Float(profileOK) / n * 100
-            let ok = !recent.isEmpty && profilePct >= plainPct - 5
+            // Losing up to 1 swipe in 20 counts as noise: on 30 swipes one word is 3 points.
+            let ok = !recent.isEmpty && Float(profileOK) >= Float(plainOK) - 0.05 * Float(recent.count)
             let profileURL = VoiceBridge.handwritingProfileURL(language: lang)
             prof.updatedAt = Date()
             prof.keyboardWidth = layout.width
@@ -1045,12 +1044,15 @@ final class CalibrationGame: ObservableObject {
             let report: String
             if ok {
                 if let profileURL { try? prof.save(to: profileURL) }
-                report = tr("Applied. On your last %d swipes: %.0f%% recognized with the profile, %.0f%% without.",
-                            recent.count, profilePct, plainPct)
+                report = profileOK >= plainOK
+                    ? tr("Applied. Of your last %d game swipes, %d are recognized with the profile and %d without.",
+                         recent.count, profileOK, plainOK)
+                    : tr("Applied. Of your last %d game swipes, %d are recognized with the profile and %d without: a gap this small is noise.",
+                         recent.count, profileOK, plainOK)
             } else {
                 if let profileURL { try? FileManager.default.removeItem(at: profileURL) }
-                report = tr("Not applied: with the profile the keyboard would recognize %.0f%% of your last %d swipes instead of %.0f%%. Play one more session.",
-                            profilePct, recent.count, plainPct)
+                report = tr("Not applied: of your last %d game swipes, the keyboard would recognize %d with the profile instead of %d. Play one more session.",
+                            recent.count, profileOK, plainOK)
             }
             DispatchQueue.main.async {
                 self.applying = false

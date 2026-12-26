@@ -13,13 +13,19 @@ public struct KeyboardView: View {
 
     /// Height for a given width; the extension uses it to size its input view.
     /// All layouts share the same proportions, so pages and languages don't jump.
-    public static func height(forWidth w: CGFloat, layout: KeyboardLayout = .russian) -> CGFloat {
-        w / CGFloat(layout.width) * CGFloat(layout.height) + suggestionBarHeight
+    /// `maxHeight` caps it (landscape): the keys then get flatter, not narrower.
+    public static func height(forWidth w: CGFloat, layout: KeyboardLayout = .russian,
+                              maxHeight: CGFloat = .infinity) -> CGFloat {
+        min(w / CGFloat(layout.width) * CGFloat(layout.height) + suggestionBarHeight, maxHeight)
     }
 
     public var body: some View {
         GeometryReader { geo in
-            let scale = geo.size.width / CGFloat(model.layout.width)
+            // Points per layout unit on each axis. Keys are never taller than
+            // their proportions; a lower frame (landscape) only flattens them.
+            let sx = geo.size.width / CGFloat(model.layout.width)
+            let sy = min(sx, max(1, geo.size.height - Self.suggestionBarHeight) / CGFloat(model.layout.height))
+            let scale = CGSize(width: sx, height: sy)
             VStack(spacing: 0) {
                 SuggestionBar(model: model)
                     .frame(height: Self.suggestionBarHeight)
@@ -28,32 +34,32 @@ public struct KeyboardView: View {
                         KeyCap(key: key, shift: model.shift, scheme: scheme,
                                hint: model.alternates(for: key).first.map(String.init))
                             .opacity(model.cursorMode ? 0.35 : 1)   // space-bar trackpad, like iOS
-                            .frame(width: CGFloat(key.frame.w) * scale, height: CGFloat(key.frame.h) * scale)
-                            .offset(x: CGFloat(key.frame.x) * scale, y: CGFloat(key.frame.y) * scale)
+                            .frame(width: CGFloat(key.frame.w) * sx, height: CGFloat(key.frame.h) * sy)
+                            .offset(x: CGFloat(key.frame.x) * sx, y: CGFloat(key.frame.y) * sy)
                     }
                     Trail(points: model.trail, scale: scale)
                     if let lp = model.longPress, let key = model.layout.keys.first(where: { $0.id == lp.keyID }) {
                         // Long-press alternates above the key; sliding picks one.
-                        let w = CGFloat(key.frame.w) * scale
+                        let w = CGFloat(key.frame.w) * sx
                         let n = CGFloat(lp.options.count)
                         HStack(spacing: 0) {
                             ForEach(Array(lp.options.enumerated()), id: \.offset) { i, option in
                                 Text(option)
                                     .font(.system(size: 26))
                                     .foregroundColor(i == lp.selected && lp.options.count > 1 ? .white : .primary)
-                                    .frame(width: w, height: CGFloat(key.frame.h) * scale * 0.9)
+                                    .frame(width: w, height: CGFloat(key.frame.h) * sy * 0.9)
                                     .background(RoundedRectangle(cornerRadius: 6)
                                         .fill(i == lp.selected && lp.options.count > 1 ? Color.accentColor : Color.clear))
                             }
                         }
                         .environment(\.layoutDirection, lp.leftward ? .rightToLeft : .leftToRight)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Palette.key(scheme)).shadow(radius: 2))
-                        .offset(x: CGFloat(key.frame.x) * scale - (lp.leftward ? w * (n - 1) : 0),
-                                y: CGFloat(key.frame.y - key.frame.h) * scale)
+                        .offset(x: CGFloat(key.frame.x) * sx - (lp.leftward ? w * (n - 1) : 0),
+                                y: CGFloat(key.frame.y - key.frame.h) * sy)
                         .allowsHitTesting(false)
                     }
                 }
-                .frame(width: geo.size.width, height: CGFloat(model.layout.height) * scale, alignment: .topLeading)
+                .frame(width: geo.size.width, height: CGFloat(model.layout.height) * sy, alignment: .topLeading)
                 .overlay(TouchSurface(model: model, scale: scale))
             }
         }
@@ -251,7 +257,7 @@ struct KeyCap: View {
 /// second, also while the finger rests, so the keys stay visible.
 struct Trail: View {
     let points: [TrailPoint]
-    let scale: CGFloat
+    let scale: CGSize
 
     var body: some View {
         if points.count >= 2 {
@@ -263,8 +269,8 @@ struct Trail: View {
                         guard age < TrailPoint.lifetime else { continue }
                         let k = CGFloat(1 - age / TrailPoint.lifetime)
                         var seg = Path()
-                        seg.move(to: CGPoint(x: CGFloat(points[i - 1].p.x) * scale, y: CGFloat(points[i - 1].p.y) * scale))
-                        seg.addLine(to: CGPoint(x: CGFloat(points[i].p.x) * scale, y: CGFloat(points[i].p.y) * scale))
+                        seg.move(to: CGPoint(x: CGFloat(points[i - 1].p.x) * scale.width, y: CGFloat(points[i - 1].p.y) * scale.height))
+                        seg.addLine(to: CGPoint(x: CGFloat(points[i].p.x) * scale.width, y: CGFloat(points[i].p.y) * scale.height))
                         ctx.stroke(seg, with: .color(Color.accentColor.opacity(0.6 * k)),
                                    style: StrokeStyle(lineWidth: 2 + 4 * k, lineCap: .round))
                     }

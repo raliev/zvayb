@@ -127,10 +127,11 @@
 "Applied: %@" = "Применён: %@";
 "Reset" = "Сбросить";
 "Keyboard" = "Клавиатура";
-"Before applying, your recent swipes are decoded again with the profile: if the keyboard would recognize fewer words, nothing is applied." = "Перед применением последние свайпы распознаются заново с профилем: если клавиатура узнала бы меньше слов, ничего не применяется.";
+"Before applying, your last 30 game swipes are decoded again with and without the profile. It is applied if it recognizes as many words or loses at most one in twenty: a gap that small is noise." = "Перед применением последние 30 свайпов из игры распознаются заново — с профилем и без. Профиль применяется, если с ним узнаётся столько же слов или теряется не больше одного из двадцати: такая разница — шум.";
 "Becomes available when the first four groups are full." = "Станет доступно, когда заполнятся первые четыре группы.";
-"Applied. On your last %d swipes: %.0f%% recognized with the profile, %.0f%% without." = "Применено. На последних %d свайпах: %.0f%% узнано с профилем, %.0f%% без него.";
-"Not applied: with the profile the keyboard would recognize %.0f%% of your last %d swipes instead of %.0f%%. Play one more session." = "Не применено: с профилем клавиатура узнала бы %.0f%% из последних %d свайпов вместо %.0f%%. Сыграйте ещё сессию.";
+"Applied. Of your last %d game swipes, %d are recognized with the profile and %d without." = "Применено. Из последних %d свайпов в игре с профилем узнано %d, без него — %d.";
+"Applied. Of your last %d game swipes, %d are recognized with the profile and %d without: a gap this small is noise." = "Применено. Из последних %d свайпов в игре с профилем узнано %d, без него — %d: такая разница — шум.";
+"Not applied: of your last %d game swipes, the keyboard would recognize %d with the profile instead of %d. Play one more session." = "Не применено: из последних %d свайпов в игре с профилем клавиатура узнала бы %d вместо %d. Сыграйте ещё сессию.";
 "Close" = "Закрыть";
 "Skip" = "Пропустить";
 "Round %d of %d · %d/%d" = "Раунд %d из %d · %d/%d";

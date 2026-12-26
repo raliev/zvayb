@@ -20,6 +20,9 @@ final class KeyboardViewController: UIInputViewController {
     private var model: KeyboardModel?
     private var voice: VoiceClient?
     private var heightConstraint: NSLayoutConstraint?
+    /// Profiles from the App Group; used only in portrait, where they were measured.
+    private var loadedProfiles: [String: HandwritingProfile] = [:]
+    private var landscape = false
     private var settingsObserver: DarwinObserver?
     private var journalEnabled = true
     private var journalLimit = VoiceBridge.defaultSwipeLogLimit
@@ -80,7 +83,8 @@ final class KeyboardViewController: UIInputViewController {
                   abs(p.keyboardWidth - (model.packs.first?.layout.width ?? 11)) < 0.01 else { continue }
             profiles[lang] = p
         }
-        model.profiles = profiles
+        loadedProfiles = profiles
+        model.profiles = landscape ? [:] : profiles
     }
 
     override func didReceiveMemoryWarning() {
@@ -142,8 +146,9 @@ final class KeyboardViewController: UIInputViewController {
         addChild(host)
         view.addSubview(host.view)
         NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            // Landscape on Face ID iPhones: keep keys clear of the rounded corners.
+            host.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             host.view.topAnchor.constraint(equalTo: view.topAnchor),
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
@@ -154,8 +159,19 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        let width = view.bounds.width > 0 ? view.bounds.width : UIScreen.main.bounds.width
-        let h = KeyboardView.height(forWidth: width)
+        let screen = UIScreen.main.bounds.size
+        let width = view.safeAreaLayoutGuide.layoutFrame.width > 0 ? view.safeAreaLayoutGuide.layoutFrame.width
+            : (view.bounds.width > 0 ? view.bounds.width : screen.width)
+        // Landscape: proportional keys would cover the whole screen. Cap the
+        // keyboard to about half the screen height, like the system one; the
+        // keys get flatter but keep the full width.
+        let landscape = screen.width > screen.height
+        if landscape != self.landscape {
+            // The handwriting profile was measured on portrait-shaped keys (cal.md).
+            self.landscape = landscape
+            model?.profiles = landscape ? [:] : loadedProfiles
+        }
+        let h = KeyboardView.height(forWidth: width, maxHeight: landscape ? (screen.height * 0.48).rounded() : .infinity)
         if let c = heightConstraint { c.constant = h } else {
             let c = view.heightAnchor.constraint(equalToConstant: h)
             c.priority = .defaultHigh

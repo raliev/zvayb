@@ -6,7 +6,7 @@ import SwipeCore
 /// single pointer drives touch 0.
 struct TouchSurface: View {
     let model: KeyboardModel
-    let scale: CGFloat
+    let scale: CGSize
 
     var body: some View {
         #if os(iOS)
@@ -16,7 +16,7 @@ struct TouchSurface: View {
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                    .onChanged { v in model.touchMoved(Pt(Float(v.location.x / scale), Float(v.location.y / scale))) }
+                    .onChanged { v in model.touchMoved(Pt(Float(v.location.x / scale.width), Float(v.location.y / scale.height))) }
                     .onEnded { _ in model.touchEnded() }
             )
         #endif
@@ -28,7 +28,7 @@ import UIKit
 
 private struct MultiTouchView: UIViewRepresentable {
     let model: KeyboardModel
-    let scale: CGFloat
+    let scale: CGSize
 
     func makeUIView(context: Context) -> TouchView {
         let v = TouchView()
@@ -44,11 +44,11 @@ private struct MultiTouchView: UIViewRepresentable {
 
     final class TouchView: UIView {
         weak var model: KeyboardModel?
-        var scale: CGFloat = 1
+        var scale = CGSize(width: 1, height: 1)
 
         private func pt(_ t: UITouch) -> Pt {
             let p = t.location(in: self)
-            return Pt(Float(p.x / scale), Float(p.y / scale))
+            return Pt(Float(p.x / scale.width), Float(p.y / scale.height))
         }
         private func id(_ t: UITouch) -> Int { ObjectIdentifier(t).hashValue }
 
